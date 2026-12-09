@@ -47,6 +47,7 @@ check(rows.length === 3, '一覧は3行（申込2＋アンケートのみ1）: '
 check(yam && yam.includes('2099/12/24(木)') && !yam.includes('17:00'), '一覧の開催回は日付だけ');
 check(yam && yam.includes('関西ぱど') && yam.includes('非常に満足') && yam.includes('10〜29名'), '申込とアンケートがメールでつながる（大文字小文字の違いも）');
 check(rows.some((r) => r.includes('申込なし') && r.includes('中広さん紹介')), '申込のないアンケートは「申込なし」で出る');
+check(yam && yam.includes('送信待ち'), '一覧に自動返信の状態（送信待ち）が出る');
 check((await p.textContent('#stats')).includes('1相談・BC希望') || (await p.$$eval('.stat', (s) => s.map((x) => x.innerText))).some((t) => /1\s*相談/.test(t)), '相談・BC希望の数');
 // 営業担当を一覧で書く
 const salesIn = await p.$((await rowOf(p, '山田')) + ' input.sales'); await salesIn.fill('平山'); await salesIn.press('Tab'); await p.waitForTimeout(600);

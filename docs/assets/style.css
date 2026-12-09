@@ -1,0 +1,56 @@
+/* ウェビナー申込・アンケート・管理 共通（2026-12-09）。文字16px以上・押す所44px以上・コントラスト4.5:1以上 */
+:root{
+  --c-bg:#f5f7fa; --c-surface:#fff; --c-text:#14213d; --c-muted:#4a5568; --c-border:#d8dee8;
+  --c-primary:#1d4ed8; --c-primary-dark:#1e3a8a; --c-on-primary:#fff; --c-accent:#0f766e;
+  --c-danger:#b42318; --c-danger-bg:#fef3f2; --c-ok:#067647; --c-ok-bg:#ecfdf3; --c-warn-bg:#fffaeb; --c-warn:#93370d;
+  --c-focus:#f59e0b; --radius:10px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.1);
+  --font:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Meiryo",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--c-bg);color:var(--c-text);font:16px/1.7 var(--font)}
+a{color:var(--c-primary)}
+:focus-visible{outline:3px solid var(--c-focus);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
+/* ---- フォーム ---- */
+.form-wrap{max-width:720px;margin:0 auto;padding:24px 16px 64px}
+.hero{background:linear-gradient(135deg,var(--c-primary-dark),var(--c-primary));color:#fff;border-radius:var(--radius);padding:28px 24px;margin-bottom:20px;box-shadow:var(--shadow)}
+.hero .tag{display:inline-block;font-size:14px;font-weight:700;letter-spacing:.05em;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 12px;margin-bottom:8px}
+.hero h1{margin:0 0 8px;font-size:clamp(22px,4.5vw,28px);line-height:1.4}
+.hero p{margin:0;font-size:16px;opacity:.95}
+.card{background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--radius);padding:20px;margin-bottom:16px;box-shadow:var(--shadow)}
+.q{display:block;font-weight:700;margin-bottom:8px}
+.req{display:inline-block;font-size:13px;font-weight:700;color:var(--c-danger);background:var(--c-danger-bg);border-radius:4px;padding:0 6px;margin-left:8px;vertical-align:2px}
+.opt{font-size:13px;color:var(--c-muted);font-weight:400;margin-left:6px}
+.help{font-size:14px;color:var(--c-muted);margin:-4px 0 10px}
+input[type=text],input[type=email],input[type=tel],input[type=date],input[type=time],input[type=search],select,textarea{
+  width:100%;font:inherit;font-size:16px;color:var(--c-text);background:#fff;border:1.5px solid var(--c-border);border-radius:8px;padding:10px 12px;min-height:46px}
+textarea{min-height:120px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--c-primary);outline:3px solid rgba(29,78,216,.18);outline-offset:0}
+.choices{display:grid;gap:8px}
+.choice{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 14px;border:1.5px solid var(--c-border);border-radius:8px;cursor:pointer;background:#fff;transition:border-color .15s,background-color .15s}
+.choice:hover{border-color:#9db4e8}
+.choice input{width:20px;height:20px;margin:0;accent-color:var(--c-primary);flex:none}
+.choice:has(input:checked){border-color:var(--c-primary);background:#eef3ff}
+.err{display:none;color:var(--c-danger);font-size:14px;font-weight:700;margin-top:8px}
+.card.invalid{border-color:var(--c-danger)}
+.card.invalid .err{display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:700;min-height:48px;padding:10px 22px;border-radius:8px;border:1.5px solid transparent;cursor:pointer;transition:background-color .15s,transform .1s}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--c-primary);color:var(--c-on-primary)}
+.btn-primary:hover{background:var(--c-primary-dark)}
+.btn-primary[disabled]{opacity:.6;cursor:wait}
+.btn-ghost{background:#fff;color:var(--c-text);border-color:var(--c-border)}
+.btn-ghost:hover{border-color:var(--c-primary)}
+.btn-danger{background:#fff;color:var(--c-danger);border-color:#f3b4ae}
+.submit-row{display:flex;justify-content:center;margin-top:24px}
+.submit-row .btn{min-width:240px;font-size:17px}
+.alert{border-radius:8px;padding:12px 14px;margin:12px 0;font-weight:700}
+.alert-err{background:var(--c-danger-bg);color:var(--c-danger)}
+.done{text-align:center;padding:36px 20px}
+.done .mark{width:64px;height:64px;border-radius:50%;background:var(--c-ok-bg);color:var(--c-ok);display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px}
+.done h2{margin:0 0 8px}
+.foot{text-align:center;color:var(--c-muted);font-size:14px;margin-top:28px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

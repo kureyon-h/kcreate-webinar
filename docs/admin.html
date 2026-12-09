@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ウェビナー申込・アンケート管理</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+body{font-size:15px}
+.top{position:sticky;top:0;z-index:20;background:var(--c-primary-dark);color:#fff;box-shadow:var(--shadow)}
+.top .in{max-width:1500px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.top h1{font-size:18px;margin:0;flex:1;min-width:220px}
+.tabs{display:flex;gap:4px}
+.tabs button{font:inherit;font-weight:700;color:#dbe4ff;background:transparent;border:0;border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{background:#fff;color:var(--c-primary-dark)}
+.top .btn{min-height:40px;padding:6px 14px;font-size:15px}
+.wrap{max-width:1500px;margin:0 auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);padding:10px 14px}
+.stat b{display:block;font-size:26px;line-height:1.3}
+.stat span{color:var(--c-muted);font-size:14px}
+.filters{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);padding:12px;margin-bottom:12px}
+.filters label{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:var(--c-muted);gap:2px}
+.filters select,.filters input{min-height:40px;padding:6px 10px;font-size:15px;width:auto;min-width:150px}
+.filters input[type=search]{min-width:220px}
+.count{margin-left:auto;color:var(--c-muted);font-weight:700}
+.tbl-wrap{background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);overflow:auto;max-height:calc(100vh - 300px)}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px}
+th,td{padding:8px 10px;border-bottom:1px solid #edf0f5;text-align:left;vertical-align:middle;font-size:14px}
+th{position:sticky;top:0;background:#eef2f8;z-index:2;white-space:nowrap;font-size:13px;color:#33415c}
+th.grp-a{border-top:3px solid var(--c-primary)} th.grp-s{border-top:3px solid var(--c-accent)}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:#f6f9ff}
+td.wrap2{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.p-none{background:var(--c-warn-bg);color:var(--c-warn)} .p-sv{background:#e6f4f1;color:var(--c-accent)} .p-no{background:#f1f3f7;color:#5b6577}
+.p-hot{background:#fdecea;color:var(--c-danger)}
+td input.sales{min-height:36px;padding:4px 8px;font-size:14px;width:110px}
+.empty{padding:40px;text-align:center;color:var(--c-muted)}
+/* 詳細 */
+dialog{border:0;border-radius:12px;padding:0;width:min(920px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(15,23,42,.45)}
+.dlg-h{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--c-border);position:sticky;top:0;background:#fff;z-index:2}
+.dlg-h h2{margin:0;font-size:18px;flex:1}
+.dlg-b{padding:16px 18px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.dlg-b{grid-template-columns:1fr}}
+.box{border:1px solid var(--c-border);border-radius:10px;padding:12px 14px}
+.box h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.box.a h3{color:var(--c-primary)} .box.s h3{color:var(--c-accent)}
+.fld{display:block;margin-bottom:8px}
+.fld span{display:block;font-size:13px;font-weight:700;color:var(--c-muted)}
+.fld input,.fld select,.fld textarea{min-height:40px;padding:6px 10px;font-size:15px}
+.fld textarea{min-height:72px}
+.meta{font-size:13px;color:var(--c-muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14213d;color:#fff;border-radius:999px;padding:10px 20px;font-weight:700;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1} .toast.err{background:var(--c-danger)}
+.sess{display:grid;gap:10px}
+.sess .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff;border:1px solid var(--c-border);border-radius:10px;padding:12px 14px}
+.sess .row b{flex:1;min-width:240px}
+.addform{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.addform label{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:var(--c-muted)}
+.addform input{width:auto}
+.urlrow{display:flex;gap:8px;align-items:center;margin:6px 0 16px}
+.urlrow input{flex:1}
+#gate{max-width:560px;margin:80px auto;text-align:center}
+</style>
+</head>
+<body>
+<div id="gate" hidden class="card"><h1 style="font-size:20px">管理画面のリンクが正しくありません</h1><p id="gateMsg">共有された管理画面のリンク（最後に #k=… が付いたもの）を開いてください。</p></div>
+<div id="app" hidden>
+<header class="top"><div class="in">
+  <h1>ウェビナー申込・アンケート管理</h1>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="list" aria-selected="true">一覧</button>
+    <button role="tab" data-tab="sess" aria-selected="false">開催回</button>
+    <button role="tab" data-tab="urls" aria-selected="false">フォームのURL</button>
+  </nav>
+  <button class="btn btn-ghost" id="reload" type="button">再読み込み</button>
+  <button class="btn btn-ghost" id="csv" type="button">CSV（Excel）</button>
+</div></header>
+<main class="wrap">
+  <section id="t-list">
+    <div class="stats" id="stats"></div>
+    <div class="filters">
+      <label>開催回<select id="fSess"></select></label>
+      <label>紹介元<select id="fRef"></select></label>
+      <label>今後の希望<select id="fNext"><option value="">すべて</option><option value="hot">相談・説明・検討・仮申込</option><option value="none">現時点では特になし</option></select></label>
+      <label>アンケート<select id="fSv"><option value="">すべて</option><option value="yes">回答あり</option><option value="no">未回答</option><option value="only">申込なし（アンケートのみ）</option></select></label>
+      <label>営業担当<select id="fSales"></select></label>
+      <label>検索<input type="search" id="fQ" placeholder="会社名・氏名・メールなど"></label>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr>
+        <th class="grp-a">開催回</th><th class="grp-a">申込日</th><th class="grp-a">会社名</th><th class="grp-a">参加者名</th><th class="grp-a">業種</th><th class="grp-a">従業員</th>
+        <th class="grp-s">アンケート</th><th class="grp-s">紹介元</th><th class="grp-s">満足度</th><th class="grp-s">今後の希望</th><th>営業担当</th>
+      </tr></thead>
+      <tbody id="tb"></tbody>
+    </table><div class="empty" id="empty" hidden>条件に合う行はありません</div></div>
+  </section>
+  <section id="t-sess" hidden>
+    <div class="card"><h2 style="margin-top:0;font-size:17px">開催回を追加</h2>
+      <form class="addform" id="addSess">
+        <label>開催日<input type="date" name="date" required></label>
+        <label>開始<input type="time" name="start" value="17:00"></label>
+        <label>終了<input type="time" name="end" value="18:00"></label>
+        <label>表示名（空なら自動）<input type="text" name="label" placeholder="例）2026年12月10日(木) 17:00〜18:00" style="min-width:300px"></label>
+        <button class="btn btn-primary" type="submit">追加して受付開始</button>
+      </form>
+      <p class="meta">「受付中」の回だけが申込フォームの日程に出ます。終わった回は「受付終了」にしてください。</p>
+    </div>
+    <div class="sess" id="sessList"></div>
+  </section>
+  <section id="t-urls" hidden>
+    <div class="card">
+      <h2 style="margin-top:0;font-size:17px">お客様に案内するURL</h2>
+      <b>申込フォーム</b><div class="urlrow"><input type="text" readonly id="uApply"><button class="btn btn-ghost" data-copy="uApply" type="button">コピー</button></div>
+      <b>事後アンケート</b><div class="urlrow"><input type="text" readonly id="uSurvey"><button class="btn btn-ghost" data-copy="uSurvey" type="button">コピー</button></div>
+      <h2 style="font-size:17px">この管理画面（3社の担当者だけに共有）</h2>
+      <div class="urlrow"><input type="text" readonly id="uAdmin"><button class="btn btn-ghost" data-copy="uAdmin" type="button">コピー</button></div>
+      <p class="meta">このリンクを知っている人は誰でも申込者の情報を見て直せます。社外の人・お客様には送らないでください。</p>
+    </div>
+  </section>
+</main>
+</div>
+<dialog id="dlg"><div class="dlg-h"><h2 id="dTitle"></h2><button class="btn btn-ghost" id="dClose" type="button">閉じる</button></div><div class="dlg-b" id="dBody"></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js" defer></script>
+<script src="assets/common.js"></script>
+<script src="assets/link.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, esc = WBN.esc;
+  var key = (location.hash.match(/k=([A-Za-z0-9_-]{20,})/) || [])[1] || localStorage.getItem('wbn-admin-key') || '';
+  var D = null, rows = [], view = [];
+  var HOT = WBN.NEXT_STEP.slice(0, 4);
+  function toast(m, err) { var t = $('toast'); t.textContent = m; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(t._t); t._t = setTimeout(function () { t.className = 'toast'; }, err ? 4500 : 1800); }
+  function fmt(iso) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return iso; var p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '/' + p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function load(quiet) {
+    if (!key) { $('gate').hidden = false; return Promise.resolve(); }
+    return WBN.api('/api/admin/data', null, key).then(function (d) {
+      localStorage.setItem('wbn-admin-key', key); $('app').hidden = false; $('gate').hidden = true;
+      D = d; rows = WBNLink.build(d.applications, d.surveys); fillFilters(); render(); renderSess(); urls(); if (!quiet) toast('最新の内容を読み込みました');
+    }, function (e) { if (e.status === 401) { localStorage.removeItem('wbn-admin-key'); $('app').hidden = true; $('gate').hidden = false; $('gateMsg').textContent = e.message; } else toast(e.message, true); });
+  }
+  function sessName(a) { return a ? (a.session_label || '（日程なし）') : '申込なし'; }
+  function fillFilters() {
+    var keep = function (id, html) { var el = $(id), v = el.value; el.innerHTML = html; el.value = v; if (el.value !== v) el.value = ''; };
+    keep('fSess', '<option value="">すべての回</option>' + D.sessions.slice().reverse().map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.label) + (s.status === 'open' ? '（受付中）' : '') + '</option>'; }).join('') + '<option value="none">' + esc('参加希望だが日程が合わない') + '</option><option value="only">申込なし（アンケートのみ）</option>');
+    keep('fRef', '<option value="">すべて</option>' + WBN.REFERRERS.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '<option value="-">（アンケート未回答）</option>');
+    var ss = {}; rows.forEach(function (r) { var v = salesOf(r); if (v) ss[v] = 1; });
+    keep('fSales', '<option value="">すべて</option><option value="-">（未記入）</option>' + Object.keys(ss).sort().map(function (v) { return '<option>' + esc(v) + '</option>'; }).join(''));
+  }
+  function salesOf(r) { return (r.app ? r.app.sales : '') || (r.sv ? r.sv.sales : '') || ''; }
+  function match(r) {
+    var fs = $('fSess').value, fr = $('fRef').value, fn = $('fNext').value, fv = $('fSv').value, fsa = $('fSales').value, q = $('fQ').value.normalize('NFKC').trim().toLowerCase();
+    if (fs === 'only' ? r.app : fs === 'none' ? !(r.app && r.app.session_id === 'none') : fs && !(r.app && r.app.session_id === fs)) return false;
+    if (fr === '-' ? r.sv : fr && !(r.sv && r.sv.referrer === fr)) return false;
+    if (fn === 'hot' && !(r.sv && HOT.indexOf(r.sv.next_step) >= 0)) return false;
+    if (fn === 'none' && !(r.sv && r.sv.next_step === '現時点では特になし')) return false;
+    if (fv === 'yes' && !r.sv) return false; if (fv === 'no' && r.sv) return false; if (fv === 'only' && r.app) return false;
+    var s = salesOf(r); if (fsa === '-' ? s : fsa && s !== fsa) return false;
+    if (q) { var hay = [r.app, r.sv].filter(Boolean).map(function (o) { return [o.company, o.name, o.email, o.phone, o.wish, o.useful, o.consult, o.memo, o.sales, o.industry].join(' '); }).join(' ').normalize('NFKC').toLowerCase(); if (hay.indexOf(q) < 0) return false; }
+    return true;
+  }
+  function render() {
+    view = rows.filter(match);
+    var apps = view.filter(function (r) { return r.app; });
+    var st = [['申込', apps.filter(function (r) { return r.app.session_id !== 'none'; }).length], ['日程が合わない', apps.filter(function (r) { return r.app.session_id === 'none'; }).length], ['アンケート回答', view.filter(function (r) { return r.sv; }).length], ['うち申込なし', view.filter(function (r) { return !r.app; }).length], ['相談・BC希望', view.filter(function (r) { return r.sv && HOT.indexOf(r.sv.next_step) >= 0; }).length]];
+    $('stats').innerHTML = st.map(function (x) { return '<div class="stat"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>'; }).join('');
+    $('count').textContent = view.length + ' 件';
+    $('tb').innerHTML = view.map(function (r, i) {
+      var a = r.app || {}, s = r.sv, hot = s && HOT.indexOf(s.next_step) >= 0;
+      return '<tr data-i="' + i + '">' +
+        '<td>' + (r.app ? (a.session_id === 'none' ? '<span class="pill p-no">日程合わず</span>' : esc(sessName(r.app))) : '<span class="pill p-none">申込なし</span>') + '</td>' +
+        '<td>' + esc(fmt(a.created_at).slice(0, 10)) + '</td><td class="wrap2">' + esc(a.company || (s && s.company) || '') + '</td><td>' + esc(a.name || (s && s.name) || '') + '</td>' +
+        '<td class="wrap2">' + esc(a.industry || '') + '</td><td>' + esc(a.employees || '') + '</td>' +
+        '<td>' + (s ? '<span class="pill p-sv">回答' + (r.surveys.length > 1 ? ' ' + r.surveys.length + '件' : '') + '</span>' : '<span class="meta">未回答</span>') + '</td>' +
+        '<td>' + esc(s ? s.referrer : '') + '</td><td>' + esc(s ? s.satisfaction : '') + '</td>' +
+        '<td class="wrap2">' + (s ? (hot ? '<span class="pill p-hot">' + esc(s.next_step) + '</span>' : esc(s.next_step)) : '') + '</td>' +
+        '<td><input class="sales" data-i="' + i + '" value="' + esc(salesOf(r)) + '" aria-label="営業担当"></td></tr>';
+    }).join('');
+    $('empty').hidden = view.length > 0;
+  }
+  function save(table, id, field, value) {
+    return WBN.api('/api/admin/update', { table: table, id: id, field: field, value: value }, key).then(function () {
+      var list = table === 'applications' ? D.applications : D.surveys, o = list.filter(function (x) { return x.id === id; })[0];
+      if (o) { o[field] = value; if (field === 'session_id') { var s = D.sessions.filter(function (x) { return x.id === value; })[0]; o.session_label = s ? s.label : '参加希望だが今回は日程が合わない'; } }
+      toast('保存しました');
+    }, function (e) { toast(e.message, true); throw e; });
+  }
+  ['fSess', 'fRef', 'fNext', 'fSv', 'fSales'].forEach(function (id) { $(id).addEventListener('change', render); });
+  $('fQ').addEventListener('input', function () { clearTimeout(this._t); this._t = setTimeout(render, 150); });
+  $('tb').addEventListener('click', function (e) { if (e.target.classList.contains('sales')) return; var tr = e.target.closest('tr'); if (tr) openRow(view[+tr.dataset.i]); });
+  $('tb').addEventListener('change', function (e) {
+    if (!e.target.classList.contains('sales')) return; var r = view[+e.target.dataset.i], v = e.target.value.trim();
+    var t = r.app ? ['applications', r.app.id] : ['surveys', r.sv.id]; save(t[0], t[1], 'sales', v).then(function () { fillFilters(); });
+  });
+  // ---- 詳細（すべての項目を直せる） ----
+  var AF = [['session_id', '開催回', 'sess'], ['email', 'メールアドレス'], ['company', '貴社名'], ['industry', '業種', WBN.INDUSTRIES], ['employees', '従業員数', WBN.EMPLOYEES], ['name', 'ご参加者名'], ['title', 'お役職'], ['phone', 'お電話番号'], ['wish', '知りたいこと・お困りごと', 'ta'], ['sales', '営業担当'], ['memo', 'メモ（申込）', 'ta']];
+  var SF = [['referrer', '紹介元', WBN.REFERRERS], ['email', 'メールアドレス'], ['company', '貴社名'], ['name', 'ご参加者名'], ['satisfaction', '満足度', WBN.SATISFACTION], ['useful', '参考になった内容・詳しく知りたい内容', 'ta'], ['ai_intent', 'AIを活用したいか', WBN.AI_INTENT], ['next_step', '今後について', WBN.NEXT_STEP], ['consult', '相談したい内容・課題', 'ta'], ['contact_method', '希望の連絡方法', WBN.CONTACT], ['sales', '営業担当（アンケート）'], ['memo', 'メモ（アンケート）', 'ta']];
+  function input(table, o, f) {
+    var v = o[f[0]] == null ? '' : o[f[0]], at = ' data-t="' + table + '" data-id="' + esc(o.id) + '" data-f="' + f[0] + '"', h;
+    if (f[2] === 'ta') h = '<textarea' + at + '>' + esc(v) + '</textarea>';
+    else if (f[2] === 'sess') h = '<select' + at + '>' + D.sessions.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === v ? ' selected' : '') + '>' + esc(s.label) + '</option>'; }).join('') + '<option value="none"' + (v === 'none' ? ' selected' : '') + '>参加希望だが今回は日程が合わない</option>' + (v && v !== 'none' && !D.sessions.some(function (s) { return s.id === v; }) ? '<option selected value="' + esc(v) + '">' + esc(o.session_label) + '</option>' : (!v ? '<option selected value="">（日程なし）</option>' : '')) + '</select>';
+    else if (Array.isArray(f[2])) h = '<select' + at + '><option value="">（なし）</option>' + f[2].concat(v && f[2].indexOf(v) < 0 ? [v] : []).map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+    else h = '<input type="text"' + at + ' value="' + esc(v) + '">';
+    return '<label class="fld"><span>' + esc(f[1]) + '</span>' + h + '</label>';
+  }
+  var cur = null;
+  function openRow(r) {
+    cur = r; var a = r.app, html = '';
+    $('dTitle').textContent = ((a && a.company) || (r.sv && r.sv.company) || '') + '　' + ((a && a.name) || (r.sv && r.sv.name) || '');
+    html += '<div class="box a"><h3>申込</h3>' + (a ? '<p class="meta">申込日時 ' + esc(fmt(a.created_at)) + (a.source === 'import' ? '（Googleフォームから移行）' : '') + '</p>' + AF.map(function (f) { return input('applications', a, f); }).join('') + '<button class="btn btn-danger" type="button" data-del="applications" data-id="' + esc(a.id) + '">この申込を削除</button>' : '<p class="meta">このアンケートに紐づく申込は見つかりませんでした（メールアドレス・会社名＋氏名が一致する申込がない）。右の「紐づけ先の申込」で手で選べます。</p>') + '</div>';
+    html += '<div class="box s"><h3>アンケート' + (r.surveys.length > 1 ? '（' + r.surveys.length + '件・新しい順）' : '') + '</h3>' + (r.surveys.length ? r.surveys.map(function (s) {
+      return '<p class="meta">回答日時 ' + esc(fmt(s.created_at)) + (r.how && a ? '・紐づけ: ' + esc(r.how) : '') + (s.source === 'import' ? '（Googleフォームから移行）' : '') + '</p>' + SF.map(function (f) { return input('surveys', s, f); }).join('') +
+        '<label class="fld"><span>紐づけ先の申込</span><select data-link="' + esc(s.id) + '"><option value="">自動（メール → 会社名＋氏名）</option><option value="none"' + (s.app_id === 'none' ? ' selected' : '') + '>紐づけない</option>' +
+        D.applications.slice().sort(function (x, y) { return x.company < y.company ? -1 : 1; }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (s.app_id === x.id ? ' selected' : '') + '>' + esc(x.company + '　' + x.name + '（' + (x.session_label || '').slice(0, 16) + '）') + '</option>'; }).join('') + '</select></label>' +
+        '<button class="btn btn-danger" type="button" data-del="surveys" data-id="' + esc(s.id) + '">このアンケートを削除</button><hr style="border:0;border-top:1px dashed var(--c-border);margin:14px 0">';
+    }).join('') : '<p class="meta">まだアンケートの回答はありません。</p>') + '</div>';
+    $('dBody').innerHTML = html; $('dlg').showModal(); WBN.reveal($('dBody').querySelectorAll('.box'), { duration: 0.25 });
+  }
+  $('dBody').addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.dataset.link) { save('surveys', el.dataset.link, 'app_id', el.value).then(function () { rows = WBNLink.build(D.applications, D.surveys); render(); var s = D.surveys.filter(function (x) { return x.id === el.dataset.link; })[0]; var r = rows.filter(function (x) { return x.surveys.indexOf(s) >= 0; })[0]; if (r) openRow(r); }); return; }
+    if (!el.dataset.f) return;
+    save(el.dataset.t, el.dataset.id, el.dataset.f, el.value.trim()).then(function () { rows = WBNLink.build(D.applications, D.surveys); fillFilters(); render(); }, function () {});
+  });
+  $('dBody').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-del]'); if (!b) return;
+    if (!confirm('削除しますか？（一覧から消えます。間違えたときは平山まで）')) return;
+    WBN.api('/api/admin/delete', { table: b.dataset.del, id: b.dataset.id }, key).then(function () { $('dlg').close(); toast('削除しました'); load(true); }, function (er) { toast(er.message, true); });
+  });
+  $('dClose').onclick = function () { $('dlg').close(); };
+  // ---- 開催回 ----
+  function renderSess() {
+    var n = {}; D.applications.forEach(function (a) { n[a.session_id] = (n[a.session_id] || 0) + 1; });
+    $('sessList').innerHTML = D.sessions.slice().reverse().map(function (s) {
+      return '<div class="row"><b>' + esc(s.label) + '</b><span class="pill ' + (s.status === 'open' ? 'p-sv' : 'p-no') + '">' + (s.status === 'open' ? '受付中' : '受付終了') + '</span><span class="meta">申込 ' + (n[s.id] || 0) + '件</span>' +
+        '<button class="btn btn-ghost" type="button" data-toggle="' + esc(s.id) + '">' + (s.status === 'open' ? '受付を終了する' : '受付を再開する') + '</button>' +
+        '<button class="btn btn-ghost" type="button" data-edit="' + esc(s.id) + '">日時・表示名を直す</button></div>';
+    }).join('') || '<p class="meta">開催回はまだありません。</p>';
+  }
+  $('addSess').addEventListener('submit', function (e) {
+    e.preventDefault(); var f = e.target, b = { date: f.date.value, start: f.start.value, end: f.end.value, label: f.label.value.trim() };
+    WBN.api('/api/admin/session', b, key).then(function () { f.reset(); f.start.value = '17:00'; f.end.value = '18:00'; toast('開催回を追加しました（申込フォームに出ます）'); load(true); }, function (er) { toast(er.message, true); });
+  });
+  $('sessList').addEventListener('click', function (e) {
+    var t = e.target.dataset.toggle, ed = e.target.dataset.edit, id = t || ed; if (!id) return;
+    var s = D.sessions.filter(function (x) { return x.id === id; })[0], b = { id: s.id, date: s.date, start: s.start, end: s.end, label: s.label === sessDefault(s) ? '' : s.label, status: s.status };
+    if (t) b.status = s.status === 'open' ? 'closed' : 'open';
+    if (ed) { var d = prompt('開催日（例 2026-12-10）', s.date); if (d == null) return; var st = prompt('開始（例 17:00）', s.start); if (st == null) return; var en = prompt('終了（例 18:00）', s.end); if (en == null) return; var lb = prompt('表示名（空なら自動）', b.label); if (lb == null) return; b.date = d.trim(); b.start = st.trim(); b.end = en.trim(); b.label = lb.trim(); }
+    WBN.api('/api/admin/session', b, key).then(function () { toast('保存しました'); load(true); }, function (er) { toast(er.message, true); });
+  });
+  function sessDefault(s) { var W = '日月火水木金土', m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.date || ''); if (!m) return ''; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return m[1] + '年' + (+m[2]) + '月' + (+m[3]) + '日(' + W[d.getUTCDay()] + ') ' + (s.start || '') + (s.end ? '〜' + s.end : (s.start ? '〜' : '')); }
+  // ---- タブ・URL・CSV ----
+  [].forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { [].forEach.call(document.querySelectorAll('.tabs button'), function (x) { x.setAttribute('aria-selected', x === b); }); ['list', 'sess', 'urls'].forEach(function (t) { $('t-' + t).hidden = t !== b.dataset.tab; }); }; });
+  function urls() { var base = location.href.replace(/[#?].*$/, '').replace(/admin\.html$/, ''); $('uApply').value = base; $('uSurvey').value = base + 'survey.html'; $('uAdmin').value = base + 'admin.html#k=' + key; }
+  document.addEventListener('click', function (e) { var c = e.target.dataset && e.target.dataset.copy; if (!c) return; var el = $(c); el.select(); (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).then(function () { toast('コピーしました'); }, function () { document.execCommand('copy'); toast('コピーしました'); }); });
+  $('reload').onclick = function () { load(); };
+  $('csv').onclick = function () {
+    var H = ['開催回', '申込日時', 'メールアドレス', '貴社名', '業種', '従業員数', 'ご参加者名', 'お役職', 'お電話番号', '知りたいこと・お困りごと', '営業担当', 'メモ（申込）', 'アンケート回答日時', '紹介元', '満足度', '参考になった内容', 'AIを活用したいか', '今後について', '相談したい内容', '希望の連絡方法', '営業担当（アンケート）', 'メモ（アンケート）', 'アンケートのメール', '紐づけ'];
+    var L = [H].concat(view.map(function (r) { var a = r.app || {}, s = r.sv || {}; return [r.app ? sessName(r.app) : '申込なし', fmt(a.created_at), a.email, a.company, a.industry, a.employees, a.name, a.title, a.phone, a.wish, a.sales, a.memo, fmt(s.created_at), s.referrer, s.satisfaction, s.useful, s.ai_intent, s.next_step, s.consult, s.contact_method, s.sales, s.memo, s.email, r.sv && r.app ? r.how : '']; }));
+    var csv = '﻿' + L.map(function (row) { return row.map(function (v) { v = v == null ? '' : String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'ウェビナー申込_アンケート_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+  };
+  setInterval(function () { if (!$('dlg').open && document.visibilityState === 'visible' && document.activeElement.tagName !== 'INPUT') load(true); }, 120000); // 2分ごとに新しい申込を取り込む
+  load(true);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中小企業AI活用 無料ウェビナー｜参加後アンケート</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="form-wrap">
+  <header class="hero">
+    <span class="tag">参加後アンケート</span>
+    <h1>中小企業AI活用 無料ウェビナー<br>参加後アンケート</h1>
+    <p>本日はウェビナーにご参加いただき、ありがとうございました。今後の内容改善のため簡単なアンケートにご協力ください。所要時間は2〜3分程度です。</p>
+  </header>
+  <form id="f" novalidate>
+    <div id="qs"></div>
+    <div class="hp" aria-hidden="true"><label>ウェブサイト<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <div id="msg"></div>
+    <div class="submit-row"><button class="btn btn-primary" id="send" type="submit">送信する</button></div>
+  </form>
+  <section id="done" class="card done" hidden>
+    <div class="mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2>ご回答ありがとうございました</h2>
+    <p>いただいたご意見は、今後のウェビナーの改善に活用させていただきます。</p>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js" defer></script>
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  var f = document.getElementById('f'), qs = document.getElementById('qs');
+  qs.innerHTML =
+    WBN.q('今回のAIウェビナーはどの会社から紹介されましたか？', true, WBN.choices('referrer', WBN.REFERRERS), '1社のみ選択してください。', 'referrer') +
+    WBN.q('メールアドレス', true, '<input type="email" name="email" autocomplete="email" inputmode="email">', 'お申し込みのときと同じメールアドレスをご入力ください。', 'email') +
+    WBN.q('貴社名', true, '<input type="text" name="company" autocomplete="organization">', '', 'company') +
+    WBN.q('ご参加者名', true, '<input type="text" name="name" autocomplete="name">', '', 'name') +
+    WBN.q('本日のウェビナーはいかがでしたか？', true, WBN.choices('satisfaction', WBN.SATISFACTION), '', 'satisfaction') +
+    WBN.q('特に参考になった内容や、もっと詳しく知りたい内容があれば教えてください。', false, '<textarea name="useful"></textarea>', '', 'useful') +
+    WBN.q('本日のウェビナーを通じて、自社でAIを活用していきたいと思いましたか？', false, WBN.choices('ai_intent', WBN.AI_INTENT), '', 'ai_intent') +
+    WBN.q('今後について、最も近いものを教えてください。', true, WBN.choices('next_step', WBN.NEXT_STEP), '', 'next_step') +
+    WBN.q('個別相談・詳しい説明・参加検討・仮申し込みをご希望の方は、ご相談になりたい内容や現在の課題について教えてください。', false, '<textarea name="consult"></textarea>', 'AIブートキャンプへの仮申し込みを選択いただいた時点では正式な契約とはなりません。', 'consult') +
+    WBN.q('ご希望の連絡方法を教えてください。', false, WBN.choices('contact_method', WBN.CONTACT), '', 'contact_method');
+  // ?email= ?company= ?name= で最初から入れておける（メールのリンクから開いたとき用）
+  var sp = new URLSearchParams(location.search); ['email', 'company', 'name'].forEach(function (k) { if (sp.get(k)) f.querySelector('[name="' + k + '"]').value = sp.get(k); });
+  WBN.reveal(qs.querySelectorAll('.card'));
+  var NEED = { referrer: '紹介元の会社を選んでください', company: '貴社名を入力してください', name: 'ご参加者名を入力してください', satisfaction: '本日のウェビナーの感想を選んでください', next_step: '今後について選んでください' };
+  var RULES = { email: function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.normalize('NFKC')) ? '' : (v ? 'メールアドレスの形を確認してください' : 'メールアドレスを入力してください'); } };
+  Object.keys(NEED).forEach(function (k) { RULES[k] = function (v) { return v ? '' : NEED[k]; }; });
+  function check(name) { var card = qs.querySelector('[data-q="' + name + '"]'); var m = RULES[name](WBN.formValue(f, name)); WBN.markError(card, m); return !m; }
+  f.addEventListener('change', function (e) { if (RULES[e.target.name] && qs.querySelector('[data-q="' + e.target.name + '"]').classList.contains('invalid')) check(e.target.name); });
+  f.addEventListener('submit', function (e) {
+    e.preventDefault(); var msg = document.getElementById('msg'); msg.innerHTML = '';
+    var bad = ['referrer', 'email', 'company', 'name', 'satisfaction', 'next_step'].filter(function (n) { return !check(n); });
+    if (bad.length) { var c = qs.querySelector('[data-q="' + bad[0] + '"]'); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); var i = c.querySelector('input,select,textarea'); if (i) i.focus({ preventScroll: true }); return; }
+    var body = {}; ['referrer', 'email', 'company', 'name', 'satisfaction', 'useful', 'ai_intent', 'next_step', 'consult', 'contact_method', 'website'].forEach(function (n) { body[n] = WBN.formValue(f, n); });
+    var btn = document.getElementById('send'); btn.disabled = true; btn.textContent = '送信しています…';
+    WBN.api('/api/survey', body).then(function () { f.hidden = true; var d = document.getElementById('done'); d.hidden = false; window.scrollTo({ top: 0, behavior: 'smooth' }); WBN.reveal([d]); },
+      function (err) { msg.innerHTML = '<p class="alert alert-err" role="alert">' + WBN.esc(err.message) + '</p>'; btn.disabled = false; btn.textContent = '送信する'; });
+  });
+})();
+</script>
+</body>
+</html>

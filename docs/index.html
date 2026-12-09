@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中小企業AI活用 無料ウェビナー 参加申込フォーム</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="form-wrap">
+  <header class="hero">
+    <span class="tag">無料ウェビナー</span>
+    <h1>中小企業AI活用 無料ウェビナー<br>参加申込フォーム</h1>
+    <p>AIに詳しくない方でも気軽にご参加いただける無料ウェビナーです。中小企業における実際の業務でのAI活用方法や具体的な事例をご紹介します。皆様のご参加を心よりお待ちしております。</p>
+  </header>
+  <form id="f" novalidate>
+    <div id="qs"></div>
+    <div class="hp" aria-hidden="true"><label>ウェブサイト<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <div id="msg"></div>
+    <div class="submit-row"><button class="btn btn-primary" id="send" type="submit">申し込む</button></div>
+  </form>
+  <section id="done" class="card done" hidden>
+    <div class="mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2>お申し込みありがとうございました</h2>
+    <p id="doneText"></p>
+  </section>
+  <p class="foot">ご入力いただいた情報は、本ウェビナーのご案内・運営のために利用します。</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js" defer></script>
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  var f = document.getElementById('f'), qs = document.getElementById('qs');
+  function build(sessions, noneLabel) {
+    var opts = sessions.map(function (s) { return { v: s.id, l: s.label }; }).concat([{ v: WBN.NONE, l: noneLabel }]);
+    qs.innerHTML =
+      WBN.q('ご参加希望日程', true, sessions.length ? WBN.choices('session_id', opts) : '<p class="alert alert-err">現在、受付中の日程はありません。</p>' + WBN.choices('session_id', [{ v: WBN.NONE, l: noneLabel }]), '', 'session_id') +
+      WBN.q('メールアドレス', true, '<input type="email" name="email" autocomplete="email" inputmode="email" placeholder="例）info@example.co.jp">', '参加URLなどのご案内をお送りします。', 'email') +
+      WBN.q('貴社名', true, '<input type="text" name="company" autocomplete="organization">', '', 'company') +
+      WBN.q('業種', false, '<select name="industry"><option value="">選択してください</option>' + WBN.INDUSTRIES.map(function (v) { return '<option>' + WBN.esc(v) + '</option>'; }).join('') + '</select>', '', 'industry') +
+      WBN.q('従業員数', false, WBN.choices('employees', WBN.EMPLOYEES), '', 'employees') +
+      WBN.q('ご参加者名', true, '<input type="text" name="name" autocomplete="name">', '', 'name') +
+      WBN.q('お役職', false, '<input type="text" name="title" autocomplete="organization-title">', '', 'title') +
+      WBN.q('お電話番号', false, '<input type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="例）0586-00-0000">', '', 'phone') +
+      WBN.q('今回のウェビナーで特に知りたいことや、現在の業務でお困りのことがございましたら、ご自由にご記入ください。', false, '<textarea name="wish"></textarea>', '', 'wish');
+    WBN.reveal(qs.querySelectorAll('.card'));
+  }
+  WBN.api('/api/sessions').then(function (r) { build(r.sessions || [], r.noneLabel); }, function (e) {
+    qs.innerHTML = '<p class="alert alert-err">' + WBN.esc(e.message) + '（ページを読み込み直してください）</p>'; document.getElementById('send').disabled = true;
+  });
+  var RULES = { session_id: function (v) { return v ? '' : 'ご参加希望日程を選んでください'; }, email: function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.normalize('NFKC')) ? '' : (v ? 'メールアドレスの形を確認してください' : 'メールアドレスを入力してください'); }, company: function (v) { return v ? '' : '貴社名を入力してください'; }, name: function (v) { return v ? '' : 'ご参加者名を入力してください'; } };
+  function check(name) { var card = qs.querySelector('[data-q="' + name + '"]'); var m = RULES[name](WBN.formValue(f, name)); WBN.markError(card, m); return !m; }
+  f.addEventListener('change', function (e) { if (RULES[e.target.name] && qs.querySelector('[data-q="' + e.target.name + '"]').classList.contains('invalid')) check(e.target.name); });
+  f.addEventListener('submit', function (e) {
+    e.preventDefault(); var msg = document.getElementById('msg'); msg.innerHTML = '';
+    var bad = Object.keys(RULES).filter(function (n) { return !check(n); });
+    if (bad.length) { var c = qs.querySelector('[data-q="' + bad[0] + '"]'); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); var i = c.querySelector('input,select,textarea'); if (i) i.focus({ preventScroll: true }); return; }
+    var body = {}; ['session_id', 'email', 'company', 'industry', 'employees', 'name', 'title', 'phone', 'wish', 'website'].forEach(function (n) { body[n] = WBN.formValue(f, n); });
+    var btn = document.getElementById('send'); btn.disabled = true; btn.textContent = '送信しています…';
+    WBN.api('/api/apply', body).then(function (r) {
+      f.hidden = true; var d = document.getElementById('done'); d.hidden = false;
+      document.getElementById('doneText').textContent = (body.session_id === WBN.NONE ? '次回の日程が決まりましたらご案内いたします。' : (r.session || '') + ' のご参加を受け付けました。当日の参加URLは、ご入力のメールアドレスへご案内いたします。');
+      window.scrollTo({ top: 0, behavior: 'smooth' }); WBN.reveal([d]);
+    }, function (err) { msg.innerHTML = '<p class="alert alert-err" role="alert">' + WBN.esc(err.message) + '</p>'; btn.disabled = false; btn.textContent = '申し込む'; });
+  });
+})();
+</script>
+</body>
+</html>

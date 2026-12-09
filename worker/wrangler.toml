@@ -1,0 +1,13 @@
+name = "kcreate-webinar"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://kureyon-h.github.io,http://localhost:8797,http://127.0.0.1:8797"
+# ADMIN_KEY（管理画面の秘密のリンクの鍵）は npx wrangler secret put ADMIN_KEY で設定
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kcreate-webinar"
+database_id = "c471364e-e338-4960-a5c9-4513f265d837"

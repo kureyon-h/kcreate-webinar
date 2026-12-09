@@ -11,3 +11,7 @@ ALLOWED_ORIGINS = "https://kureyon-h.github.io,http://localhost:8797,http://127.
 binding = "DB"
 database_name = "kcreate-webinar"
 database_id = "c471364e-e338-4960-a5c9-4513f265d837"
+
+# 開催日のリマインド（5分ごとに時刻を見る）
+[triggers]
+crons = ["*/5 * * * *"]

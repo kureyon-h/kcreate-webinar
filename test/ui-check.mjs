@@ -8,8 +8,9 @@ const ctx = await br.newContext({ viewport: { width: 1360, height: 900 }, accept
 p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept(d.defaultValue()));
 // 管理: 開催回を追加
 await p.goto(B + 'admin.html#k=' + KEY); await p.waitForSelector('#app:not([hidden])');
-await p.click('.tabs button[data-tab=sess]'); await p.fill('#addSess input[name=date]', '2026-12-24'); await p.click('#addSess button[type=submit]');
-await p.waitForSelector('#sessList .row'); check((await p.textContent('#sessList')).includes('2026年12月24日(木) 17:00〜18:00'), '開催回を追加すると表示名が自動で付く');
+await p.click('.tabs button[data-tab=sess]'); await p.fill('#addSess input[name=date]', '2099-12-24'); await p.fill('#addSess input[name=zoom_url]', 'https://zoom.us/j/999'); await p.click('#addSess button[type=submit]');
+await p.waitForSelector('#sessList .row'); check((await p.textContent('#sessList')).includes('2099年12月24日(木) 17:00〜18:00'), '開催回を追加すると表示名が自動で付く');
+check((await p.textContent('#sessList')).includes('https://zoom.us/j/999') && (await p.textContent('#sessList')).includes('12/24 10:00 に送信予定'), '参加URLとリマインドの予定が出る');
 // 申込フォーム（スマホ）
 const m = await (await br.newContext({ viewport: { width: 390, height: 844 } })).newPage(); m.on('pageerror', (e) => errs.push(e.message));
 await m.goto(B); await m.waitForSelector('[data-q=session_id] .choice');
@@ -19,7 +20,7 @@ await m.fill('[name=email]', 'Yamada@Example.co.jp'); await m.fill('[name=compan
 await m.waitForTimeout(800); await m.check('[data-q=employees] input >> nth=1'); check(await m.isChecked('[data-q=employees] input >> nth=1'), '従業員数を選べる'); await m.fill('[name=name]', '山田 太郎'); await m.fill('[name=wish]', '見積作成をAIで楽にしたい');
 await m.screenshot({ path: path.join(shots, 'apply-mobile.png'), fullPage: true });
 await m.click('#send'); await m.waitForSelector('#done:not([hidden])');
-check((await m.textContent('#doneText')).includes('2026年12月24日'), '申込できて日程が出る');
+check((await m.textContent('#doneText')).includes('2099年12月24日'), '申込できて日程が出る（フォームは時刻つき）');
 // 2人目は日程が合わない、3人目はアンケートのみ
 await m.goto(B); await m.waitForSelector('[data-q=session_id] .choice');
 await m.click('[data-q=session_id] .choice >> text=日程が合わない'); await m.fill('[name=email]', 'sato@b.jp'); await m.fill('[name=company]', '有限会社サトウ'); await m.fill('[name=name]', '佐藤花子');
@@ -27,6 +28,7 @@ await m.click('#send'); await m.waitForSelector('#done:not([hidden])'); check((a
 // アンケート（申込と同じメールを大文字違いで）
 await m.goto(B + 'survey.html?email=YAMADA@example.co.jp'); await m.waitForSelector('[data-q=referrer] .choice');
 check(await m.inputValue('[name=email]') === 'YAMADA@example.co.jp', 'URLの ?email= で最初から入る');
+check((await m.$$eval('[data-q=referrer] .choice', (c) => c.map((x) => x.innerText.trim()))).join('/') === '中広/関西ぱど/ケイ・クリエイト', '紹介元は3社');
 await m.click('[data-q=referrer] .choice >> text=関西ぱど'); await m.fill('[name=company]', 'テスト工業'); await m.fill('[name=name]', '山田太郎');
 await m.click('[data-q=satisfaction] .choice >> text=非常に満足'); await m.click('[data-q=next_step] .choice >> nth=0'); await m.fill('[name=consult]', '見積の自動化');
 await m.screenshot({ path: path.join(shots, 'survey-mobile.png'), fullPage: true });
@@ -40,6 +42,7 @@ await p.click('#reload'); await p.click('.tabs button[data-tab=list]'); await p.
 const rows = await p.$$eval('#tb tr', (t) => t.map((r) => r.innerText));
 const yam = rows.find((r) => r.includes('山田'));
 check(rows.length === 3, '一覧は3行（申込2＋アンケートのみ1）: ' + rows.length);
+check(yam && yam.includes('2099/12/24(木)') && !yam.includes('17:00'), '一覧の開催回は日付だけ');
 check(yam && yam.includes('関西ぱど') && yam.includes('非常に満足') && yam.includes('10〜29名'), '申込とアンケートがメールでつながる（大文字小文字の違いも）');
 check(rows.some((r) => r.includes('申込なし') && r.includes('中広さん紹介')), '申込のないアンケートは「申込なし」で出る');
 check((await p.textContent('#stats')).includes('1相談・BC希望') || (await p.$$eval('.stat', (s) => s.map((x) => x.innerText))).some((t) => /1\s*相談/.test(t)), '相談・BC希望の数');
@@ -59,6 +62,8 @@ const log = await p.textContent("#mlog"); check((log.match(/順番待ち/g) || [
 await p.fill("#sSubject", "【受付】{会社名} 様"); await p.click("#sSave"); await p.waitForTimeout(600);
 await p.fill("#sTestTo", "me@k-create.co.jp"); await p.click("#sTest"); await p.waitForTimeout(800);
 check((await p.textContent("#mlog")).includes("【受付】株式会社サンプル 様"), "設定を変えてテスト送信できる");
+await p.fill("#rTime", "09:30"); await p.click("#rSave"); await p.waitForTimeout(600); await p.click("#rTest"); await p.waitForTimeout(800);
+check((await p.textContent("#mlog")).includes("リマインドのテスト") && (await p.textContent("#mlog")).includes("【本日開催】"), "リマインドの時刻を変えてテスト送信できる");
 await p.screenshot({ path: path.join(shots, "admin-mail.png"), fullPage: true });
 await p.click(".tabs button[data-tab=list]");
 // 詳細: アンケートのみの行を佐藤さんの申込に手で紐づけ

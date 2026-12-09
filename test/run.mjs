@@ -1,6 +1,6 @@
 // API のテスト（node test/run.mjs）。D1 は node:sqlite でまねる
 import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import worker, { normEmail, sessionLabel, NONE } from '../worker/src/index.js';
+import worker, { normEmail, sessionLabel, NONE, runReminders } from '../worker/src/index.js';
 import { makeDB } from './d1shim.mjs';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const env = { MAIL_KEY: 'm'.repeat(30), DB: makeDB(':memory:', path.join(dir, '../worker/schema.sql')), ADMIN_KEY: 'k'.repeat(40), ALLOWED_ORIGINS: 'http://localhost:8797' };
@@ -60,4 +60,27 @@ const nk = r.body.applications.find((x) => x.email === "n@e.jp"); check((await c
 check((await call("POST", "/api/admin/mail/test", { to: "me@k.jp" }, A)).status === 200, "テスト送信");
 await call("POST", "/api/admin/settings", { autoreply: "off" }, A); const before = (await call("GET", "/api/mail/queue", null, M)).body.mails.length;
 await call("POST", "/api/apply", { session_id: sid, email: "o@e.jp", company: "O社", name: "大野" }); check((await call("GET", "/api/mail/queue", null, M)).body.mails.length === before, "自動返信を止めると送らない");
+// ---- 開催日のリマインド ----
+await call("POST", "/api/admin/settings", { autoreply: "off", remind: "on", remind_time: "10:00", remind_subject: "本日 {日程}", remind_body: "{氏名} 様 {参加URL} {開始時刻}" }, A);
+const drain = async () => { const q = (await call("GET", "/api/mail/queue", null, M)).body.mails; if (q.length) await call("POST", "/api/mail/done", { results: q.map((m) => ({ id: m.id, ok: true })) }, M); return q; };
+await drain();
+r = await call("POST", "/api/admin/session", { date: "2027-01-15", start: "17:00", end: "18:00", zoom_url: "https://zoom.us/j/123" }, A); const s2 = r.body.id;
+check((await call("POST", "/api/admin/session", { date: "2027-01-15", zoom_url: "zoom.us/x" }, A)).status === 400, "参加URLは https:// から");
+for (const [e, n] of [["p@a.jp", "P"], ["q@a.jp", "Q"], ["P@A.jp", "P2"]]) await call("POST", "/api/apply", { session_id: s2, email: e, company: "X", name: n });
+await call("POST", "/api/apply", { session_id: NONE, email: "z@a.jp", company: "X", name: "Z" });
+const T = (d, t) => new Date(d + "T" + t + ":00+09:00");
+await runReminders(env, T("2027-01-15", "09:55")); check((await drain()).length === 0, "10時より前は送らない");
+await runReminders(env, T("2027-01-14", "10:30")); check((await drain()).length === 0, "前の日は送らない");
+await runReminders(env, T("2027-01-15", "10:00")); let rq = await drain();
+check(rq.length === 2 && rq.every((m) => m.subject === "本日 2027年1月15日(金) 17:00〜18:00" && m.body.includes("https://zoom.us/j/123") && m.body.includes("17:00")), "開催日の10時に参加予定者へ（同じメールは1通・日程が合わない人には送らない・URL差し込み）: " + rq.length);
+await runReminders(env, T("2027-01-15", "10:05")); check((await drain()).length === 0, "同じ回に二度は送らない");
+r = await call("POST", "/api/admin/session", { date: "2027-01-20", start: "10:00", end: "11:00", remind_time: "08:30" }, A); const s3 = r.body.id;
+await call("POST", "/api/apply", { session_id: s3, email: "m@a.jp", company: "X", name: "M" });
+await runReminders(env, T("2027-01-20", "08:30")); check((await drain()).length === 1, "回ごとに送る時刻を変えられる（10時開始の回は8:30など）");
+r = await call("POST", "/api/admin/session", { date: "2027-01-22", start: "09:00", end: "09:30" }, A); await call("POST", "/api/apply", { session_id: r.body.id, email: "k@a.jp", company: "X", name: "K" });
+await runReminders(env, T("2027-01-22", "10:00")); check((await drain()).length === 0, "終わった回には送らない");
+check((await call("POST", "/api/admin/remind/send", { session_id: s2 }, A)).body.n === 2 && (await drain()).length === 2, "手動で今すぐ送れる");
+r = await call("POST", "/api/admin/remind/test", { to: "me@k.jp", session_id: s2 }, A); rq = await drain(); check(rq.length === 1 && rq[0].to_addr === "me@k.jp" && rq[0].body.includes("見本 太郎"), "リマインドのテスト送信");
+await call("POST", "/api/admin/settings", { remind: "off" }, A); r = await call("POST", "/api/admin/session", { date: "2027-02-01", start: "17:00" }, A); await call("POST", "/api/apply", { session_id: r.body.id, email: "w@a.jp", company: "X", name: "W" });
+await runReminders(env, T("2027-02-01", "12:00")); check((await drain()).length === 0, "リマインドを止めると送らない");
 console.log(ok + " OK / " + ng + " NG"); process.exit(ng ? 1 : 0);

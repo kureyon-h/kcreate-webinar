@@ -1,7 +1,8 @@
 -- ウェビナー申込・事後アンケート（D1 kcreate-webinar）
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY, date TEXT NOT NULL, start TEXT DEFAULT '', end TEXT DEFAULT '', label TEXT DEFAULT '',
-  status TEXT DEFAULT 'open', deleted INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT
+  status TEXT DEFAULT 'open', deleted INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT,
+  zoom_url TEXT DEFAULT '', remind_time TEXT DEFAULT '', reminded_at TEXT DEFAULT '', remind_count INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS applications (
   id TEXT PRIMARY KEY, created_at TEXT NOT NULL, session_id TEXT DEFAULT '', session_label TEXT DEFAULT '',

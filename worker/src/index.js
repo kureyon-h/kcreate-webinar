@@ -36,6 +36,10 @@ export const DEFAULTS = {
   from_name: "中小企業AI活用 無料ウェビナー 事務局",
   subject: "【お申し込み受付】中小企業AI活用 無料ウェビナー",
   body: "{会社名}\n{氏名} 様\n\nこのたびは「中小企業AI活用 無料ウェビナー」にお申し込みいただき、誠にありがとうございます。\n以下の内容でお申し込みを受け付けました。\n\n■ご参加日程：{日程}\n■貴社名：{会社名}\n■ご参加者名：{氏名}\n\n当日の参加URLは、開催日が近づきましたらこのメールアドレスへご案内いたします。\nご不明な点がございましたら、このメールにご返信ください。\n\n――――――――――――――――\n中小企業AI活用 無料ウェビナー 事務局\n――――――――――――――――",
+  remind: "on",
+  remind_time: "10:00",
+  remind_subject: "【本日開催】中小企業AI活用 無料ウェビナーのご案内",
+  remind_body: "{会社名}\n{氏名} 様\n\n本日は「中小企業AI活用 無料ウェビナー」の開催日です。\n下記のURLからご参加ください。\n\n■日時：{日程}\n■参加URL：{参加URL}\n\n開始5分前を目安にご入室ください。\nお会いできることを楽しみにしております。\n\n――――――――――――――――\n中小企業AI活用 無料ウェビナー 事務局\n――――――――――――――――",
   body_none: "{会社名}\n{氏名} 様\n\nこのたびは「中小企業AI活用 無料ウェビナー」にご関心をお寄せいただき、誠にありがとうございます。\n今回は日程が合わないとのこと、承知いたしました。\n次回の日程が決まりましたら、このメールアドレスへご案内いたします。\n\n――――――――――――――――\n中小企業AI活用 無料ウェビナー 事務局\n――――――――――――――――"
 };
 export const SETTING_KEYS = Object.keys(DEFAULTS);
@@ -45,18 +49,19 @@ export async function getSettings(env) {
   return o;
 }
 export function fillTemplate(t, a) {
-  var m = { "会社名": a.company, "氏名": a.name, "日程": a.session_label, "メールアドレス": a.email, "業種": a.industry, "お役職": a.title };
-  return String(t || "").replace(/\{(会社名|氏名|日程|メールアドレス|業種|お役職)\}/g, function (_, k) { return m[k] || ""; });
+  var m = { "会社名": a.company, "氏名": a.name, "日程": a.session_label, "メールアドレス": a.email, "業種": a.industry, "お役職": a.title, "参加URL": a.zoom_url, "開始時刻": a.start };
+  return String(t || "").replace(/\{(会社名|氏名|日程|メールアドレス|業種|お役職|参加URL|開始時刻)\}/g, function (_, k) { return m[k] || ""; });
 }
 async function queueMail(env, a, st, kind) {
-  var id = uid();
+  var id = uid(), rm = kind === "remind" || kind === "remind_test";
   await env.DB.prepare("INSERT INTO mails (id,app_id,to_addr,subject,body,from_name,kind,status,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
-    .bind(id, a.id || "", a.email, fillTemplate(st.subject, a), fillTemplate(a.session_id === NONE ? st.body_none : st.body, a), st.from_name, kind || "auto", "queued", nowIso()).run();
+    .bind(id, a.id || "", a.email, fillTemplate(rm ? st.remind_subject : st.subject, a), fillTemplate(rm ? st.remind_body : a.session_id === NONE ? st.body_none : st.body, a), st.from_name, kind || "auto", "queued", nowIso()).run();
   return id;
 }
 export async function saveSettings(env, b) {
   for (var i = 0; i < SETTING_KEYS.length; i++) { var k = SETTING_KEYS[i]; if (b[k] == null) continue;
-    var v = k === "autoreply" ? (b[k] === "off" ? "off" : "on") : clean(b[k], k.indexOf("body") === 0 ? 5000 : 200);
+    var v = (k === "autoreply" || k === "remind") ? (b[k] === "off" ? "off" : "on") : clean(b[k], /body/.test(k) ? 5000 : 200);
+    if (k === "remind_time" && !/^\d{1,2}:\d{2}$/.test(v)) throw new Bad("リマインドの時刻は 10:00 の形で入れてください");
     await env.DB.prepare("INSERT INTO settings (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(k, v, nowIso()).run(); }
   return { ok: true, settings: await getSettings(env) };
 }
@@ -76,6 +81,39 @@ export async function mailResend(env, b) {
   if (!EMAIL_RE.test(a.email)) throw new Bad("この申込のメールアドレスが正しくありません");
   return { ok: true, id: await queueMail(env, a, await getSettings(env), "resend") };
 }
+// ---- 開催日のリマインド（Cloudflare の定期実行が5分ごとに見る） ----
+function jstNow(now) { var d = new Date((now || new Date()).getTime() + 9 * 3600e3).toISOString(); return { date: d.slice(0, 10), hm: d.slice(11, 16) }; }
+function hm(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m ? ("0" + m[1]).slice(-2) + ":" + m[2] : ""; }
+export async function remindSession(env, s, st, kind) {
+  var r = await env.DB.prepare("SELECT * FROM applications WHERE session_id=? AND deleted=0 ORDER BY created_at").bind(s.id).all(), seen = {}, n = 0;
+  s.label = sessionLabel(s);
+  for (var i = 0; i < (r.results || []).length; i++) { var a = r.results[i], e = normEmail(a.email);
+    if (!EMAIL_RE.test(e) || seen[e]) continue; seen[e] = 1;
+    await queueMail(env, Object.assign({}, a, { session_label: s.label, zoom_url: s.zoom_url, start: s.start }), st, kind || "remind"); n++; }
+  await env.DB.prepare("UPDATE sessions SET reminded_at=?,remind_count=? WHERE id=?").bind(nowIso(), n, s.id).run();
+  return n;
+}
+export async function runReminders(env, now) {
+  var st = await getSettings(env); if (st.remind === "off") return { sent: 0 };
+  var t = jstNow(now), r = await env.DB.prepare("SELECT * FROM sessions WHERE date=? AND deleted=0 AND (reminded_at IS NULL OR reminded_at='')").bind(t.date).all(), done = [];
+  for (var i = 0; i < (r.results || []).length; i++) { var s = r.results[i], at = hm(s.remind_time) || hm(st.remind_time) || "10:00";
+    if (t.hm < at) continue;
+    if (hm(s.end) && t.hm >= hm(s.end)) { await env.DB.prepare("UPDATE sessions SET reminded_at=?,remind_count=0 WHERE id=?").bind("skip:" + nowIso(), s.id).run(); continue; } // 終わってから送らない
+    done.push({ id: s.id, n: await remindSession(env, s, st) }); }
+  return { sent: done.length, sessions: done };
+}
+export async function remindNow(env, b) {
+  var s = await env.DB.prepare("SELECT * FROM sessions WHERE id=? AND deleted=0").bind(clean(b.session_id, 40)).first(); if (!s) throw new Bad("この開催回は見つかりません");
+  return { ok: true, n: await remindSession(env, s, await getSettings(env)) };
+}
+export async function remindTest(env, b) {
+  var to = normEmail(b.to); if (!EMAIL_RE.test(to)) throw new Bad("送り先のメールアドレスを確認してください");
+  var st = await getSettings(env); ["remind_subject", "remind_body", "from_name"].forEach(function (k) { if (b[k] != null) st[k] = clean(b[k], 5000); });
+  var s = b.session_id ? await env.DB.prepare("SELECT * FROM sessions WHERE id=? AND deleted=0").bind(clean(b.session_id, 40)).first() : null;
+  var a = { email: to, company: "株式会社サンプル", name: "見本 太郎", session_label: s ? sessionLabel(s) : "2026年12月24日(木) 17:00〜18:00", zoom_url: s && s.zoom_url ? s.zoom_url : "https://zoom.us/j/0000000000（見本）", start: s ? s.start : "17:00" };
+  return { ok: true, id: await queueMail(env, a, st, "remind_test") };
+}
+
 export async function mailQueue(env) {
   var r = await env.DB.prepare("SELECT id,to_addr,subject,body,from_name FROM mails WHERE status='queued' ORDER BY created_at LIMIT 30").all();
   return { mails: r.results || [] };
@@ -97,9 +135,9 @@ export async function apply(env, b) {
   var email = normEmail(b.email), sid = clean(b.session_id, 40);
   if (!sid) throw new Bad('ご参加希望日程を選んでください');
   if (!EMAIL_RE.test(email)) throw new Bad('メールアドレスを確認してください');
-  var label = NONE_LABEL;
+  var label = NONE_LABEL, s = null;
   if (sid !== NONE) {
-    var s = await env.DB.prepare("SELECT * FROM sessions WHERE id=? AND deleted=0").bind(sid).first();
+    s = await env.DB.prepare("SELECT * FROM sessions WHERE id=? AND deleted=0").bind(sid).first();
     if (!s || s.status !== 'open') throw new Bad('選んだ日程は受付を終了しました。ページを読み込み直してください');
     label = sessionLabel(s);
   }
@@ -110,7 +148,7 @@ export async function apply(env, b) {
   await env.DB.prepare('INSERT INTO applications (id,created_at,session_id,session_label,email,company,industry,employees,name,title,phone,wish,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .bind(id, nowIso(), sid, label, email, f.company, clean(b.industry, 60), clean(b.employees, 40), f.name, clean(b.title, 100), clean(b.phone, 40), clean(b.wish, MAX.wish), 'form').run();
   var st = await getSettings(env), mailed = false;
-  if (st.autoreply !== 'off') { try { await queueMail(env, { id: id, email: email, company: f.company, name: f.name, session_label: label, session_id: sid, industry: clean(b.industry, 60), title: clean(b.title, 100) }, st); mailed = true; } catch (e) { console.error('queueMail', e); } }
+  if (st.autoreply !== 'off') { try { await queueMail(env, { id: id, email: email, company: f.company, name: f.name, session_label: label, session_id: sid, industry: clean(b.industry, 60), title: clean(b.title, 100), zoom_url: s ? s.zoom_url : "", start: s ? s.start : "" }, st); mailed = true; } catch (e) { console.error('queueMail', e); } }
   return { ok: true, id: id, session: label, mailed: mailed };
 }
 
@@ -139,19 +177,22 @@ export async function adminData(env) {
 }
 
 export async function saveSession(env, b) {
-  var date = clean(b.date, 10), start = clean(b.start, 5), end = clean(b.end, 5), status = b.status === 'closed' ? 'closed' : 'open', label = clean(b.label, 100);
+  var date = clean(b.date, 10), start = clean(b.start, 5), end = clean(b.end, 5), status = b.status === 'closed' ? 'closed' : 'open', label = clean(b.label, 100), zoom = clean(b.zoom_url, 500), rt = clean(b.remind_time, 5);
+  if (zoom && !/^https?:\/\//.test(zoom)) throw new Bad('参加URLは https:// から入れてください');
+  if (rt && !/^\d{1,2}:\d{2}$/.test(rt)) throw new Bad('リマインドの時刻は 10:00 の形で入れてください');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Bad('開催日を入れてください');
   if (start && !/^\d{1,2}:\d{2}$/.test(start)) throw new Bad('開始時刻の形が正しくありません');
   if (end && !/^\d{1,2}:\d{2}$/.test(end)) throw new Bad('終了時刻の形が正しくありません');
   if (b.id) {
-    var r = await env.DB.prepare('UPDATE sessions SET date=?,start=?,end=?,label=?,status=?,updated_at=? WHERE id=? AND deleted=0').bind(date, start, end, label, status, nowIso(), clean(b.id, 40)).run();
+    var old = await env.DB.prepare('SELECT date FROM sessions WHERE id=? AND deleted=0').bind(clean(b.id, 40)).first(); if (!old) throw new Bad('この開催回は見つかりません');
+    var r = await env.DB.prepare('UPDATE sessions SET date=?,start=?,end=?,label=?,status=?,zoom_url=?,remind_time=?,reminded_at=CASE WHEN date<>? THEN ? ELSE reminded_at END,updated_at=? WHERE id=? AND deleted=0').bind(date, start, end, label, status, zoom, rt, date, "", nowIso(), clean(b.id, 40)).run();
     if (!r.meta || !r.meta.changes) throw new Bad('この開催回は見つかりません');
     var lab = sessionLabel({ date: date, start: start, end: end, label: label });
     await env.DB.prepare('UPDATE applications SET session_label=? WHERE session_id=?').bind(lab, clean(b.id, 40)).run(); // 表示名を合わせる
     return { ok: true, id: b.id };
   }
   var id = uid();
-  await env.DB.prepare('INSERT INTO sessions (id,date,start,end,label,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').bind(id, date, start, end, label, status, nowIso(), nowIso()).run();
+  await env.DB.prepare('INSERT INTO sessions (id,date,start,end,label,status,zoom_url,remind_time,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(id, date, start, end, label, status, zoom, rt, nowIso(), nowIso()).run();
   return { ok: true, id: id };
 }
 
@@ -182,6 +223,7 @@ export async function del(env, b) {
 }
 
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(runReminders(env, new Date(event.scheduledTime || Date.now())).catch(function (e) { console.error("remind", e && e.stack || e); })); },
   async fetch(req, env) {
     var h = cors(req, env), url = new URL(req.url), p = url.pathname.replace(/\/+$/, '');
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
@@ -201,7 +243,7 @@ export default {
       var b; try { b = await req.json(); } catch (e) { throw new Bad('送られた内容が読めません'); }
       if (!b || typeof b !== 'object') throw new Bad('送られた内容が読めません');
       if (!isAdmin) { var o = req.headers.get('Origin') || ''; if (!h['Access-Control-Allow-Origin'] && o) return json({ error: 'このページからは送れません' }, 403, h); }
-      var fn = { '/api/apply': apply, '/api/survey': survey, '/api/admin/session': saveSession, '/api/admin/update': update, '/api/admin/delete': del, '/api/admin/settings': saveSettings, '/api/admin/mail/test': mailTest, '/api/admin/mail/resend': mailResend }[p];
+      var fn = { '/api/apply': apply, '/api/survey': survey, '/api/admin/session': saveSession, '/api/admin/update': update, '/api/admin/delete': del, '/api/admin/settings': saveSettings, '/api/admin/mail/test': mailTest, '/api/admin/mail/resend': mailResend, '/api/admin/remind/send': remindNow, '/api/admin/remind/test': remindTest }[p];
       if (!fn) return json({ error: 'not found' }, 404, h);
       return json(await fn(env, b), 200, h);
     } catch (e) {

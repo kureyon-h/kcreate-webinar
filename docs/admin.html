@@ -10,13 +10,13 @@
 <style>
 body{font-size:15px}
 .top{position:sticky;top:0;z-index:20;background:var(--c-primary-dark);color:#fff;box-shadow:var(--shadow)}
-.top .in{max-width:1500px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.top .in{margin:0;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .top h1{font-size:18px;margin:0;flex:1;min-width:220px}
 .tabs{display:flex;gap:4px}
 .tabs button{font:inherit;font-weight:700;color:#dbe4ff;background:transparent;border:0;border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
 .tabs button[aria-selected=true]{background:#fff;color:var(--c-primary-dark)}
 .top .btn{min-height:40px;padding:6px 14px;font-size:15px}
-.wrap{max-width:1500px;margin:0 auto;padding:16px}
+.wrap{margin:0;padding:16px 20px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .stat{background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);padding:10px 14px}
 .stat b{display:block;font-size:26px;line-height:1.3}
@@ -26,14 +26,15 @@ body{font-size:15px}
 .filters select,.filters input{min-height:40px;padding:6px 10px;font-size:15px;width:auto;min-width:150px}
 .filters input[type=search]{min-width:220px}
 .count{margin-left:auto;color:var(--c-muted);font-weight:700}
-.tbl-wrap{background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);overflow:auto;max-height:calc(100vh - 300px)}
+.tbl-wrap{background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);overflow:auto;max-height:calc(100vh - 290px)}
 table{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px}
 th,td{padding:8px 10px;border-bottom:1px solid #edf0f5;text-align:left;vertical-align:middle;font-size:14px}
 th{position:sticky;top:0;background:#eef2f8;z-index:2;white-space:nowrap;font-size:13px;color:#33415c}
 th.grp-a{border-top:3px solid var(--c-primary)} th.grp-s{border-top:3px solid var(--c-accent)}
 tbody tr{cursor:pointer}
 tbody tr:hover td{background:#f6f9ff}
-td.wrap2{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.wrap2{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.nw{white-space:nowrap}
 .pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700;white-space:nowrap}
 .p-none{background:var(--c-warn-bg);color:var(--c-warn)} .p-sv{background:#e6f4f1;color:var(--c-accent)} .p-no{background:#f1f3f7;color:#5b6577}
 .p-hot{background:#fdecea;color:var(--c-danger)}
@@ -121,9 +122,11 @@ td .sw{display:flex;gap:6px;align-items:center}
         <label>開始<input type="time" name="start" value="17:00"></label>
         <label>終了<input type="time" name="end" value="18:00"></label>
         <label>表示名（空なら自動）<input type="text" name="label" placeholder="例）2026年12月10日(木) 17:00〜18:00" style="min-width:300px"></label>
+        <label>参加URL（Zoom など）<input type="text" name="zoom_url" placeholder="https://..." style="min-width:280px"></label>
+        <label>リマインドを送る時刻（空ならいつもの時刻）<input type="time" name="remind_time"></label>
         <button class="btn btn-primary" type="submit">追加して受付開始</button>
       </form>
-      <p class="meta">「受付中」の回だけが申込フォームの日程に出ます。終わった回は「受付終了」にしてください。</p>
+      <p class="meta">「受付中」の回だけが申込フォームの日程に出ます。終わった回は「受付終了」にしてください。開催日の朝（「自動返信」タブで決めた時刻・ふつうは10:00）に、その回の申込者へリマインドが自動で送られます（受付終了にしていても送られます）。</p>
     </div>
     <div class="sess" id="sessList"></div>
   </section>
@@ -144,6 +147,21 @@ td .sw{display:flex;gap:6px;align-items:center}
         <label class="fld" style="margin:0"><span>テスト送信の宛先（見本の内容で送ります）</span><input type="email" id="sTestTo" placeholder="自分のメールアドレス" style="width:280px"></label>
         <button class="btn btn-ghost" id="sTest" type="button">テスト送信</button>
         <button class="btn btn-ghost" id="sTestNone" type="button">テスト送信（日程が合わない版）</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0;font-size:17px">開催日のリマインド</h2>
+      <p class="meta">開催日の当日、決めた時刻にその回の申込者（「日程が合わない」の人を除く・同じメールアドレスは1通）へ voice@ から送られます。届くのは時刻から10分以内です。参加URLは「開催回」タブで回ごとに入れてください（本文の {参加URL} に入ります）。</p>
+      <label class="switch"><input type="checkbox" id="rOn" style="width:22px;height:22px"> リマインドを送る</label>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:10px">
+        <label class="fld" style="margin:0"><span>送る時刻（開催日の当日）</span><input type="time" id="rTime" style="width:150px"></label>
+        <label class="fld" style="margin:0;flex:1;min-width:260px"><span>件名</span><input type="text" id="rSubject"></label>
+      </div>
+      <p class="meta" style="margin:6px 0">差し込み: <button type="button" class="ph">{会社名}</button><button type="button" class="ph">{氏名}</button><button type="button" class="ph">{日程}</button><button type="button" class="ph">{参加URL}</button><button type="button" class="ph">{開始時刻}</button></p>
+      <label class="fld"><span>本文</span><textarea id="rBody" style="min-height:240px;font-size:15px;line-height:1.6"></textarea></label>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+        <button class="btn btn-primary" id="rSave" type="button">リマインドの設定を保存</button>
+        <button class="btn btn-ghost" id="rTest" type="button">リマインドをテスト送信（上の宛先へ）</button>
       </div>
     </div>
     <div class="card"><h2 style="margin-top:0;font-size:17px">送信の記録（新しい順・100件）</h2><div style="overflow:auto"><table class="mlog"><thead><tr><th>受付</th><th>宛先</th><th>件名</th><th>種類</th><th>状態</th><th>送信</th></tr></thead><tbody id="mlog"></tbody></table></div>
@@ -185,10 +203,14 @@ td .sw{display:flex;gap:6px;align-items:center}
     }, function (e) { if (e.status === 401) { localStorage.removeItem('wbn-admin-key'); $('app').hidden = true; $('gate').hidden = false; $('gateMsg').textContent = e.message; } else toast(e.message, true); });
   }
   function sessName(a) { return a ? (a.session_label || '（日程なし）') : '申込なし'; }
+  // 一覧・絞り込みは日付だけ（例 2026/12/24(木)）。CSV と詳細は時刻つきのまま
+  function dayOf(sess) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(sess && sess.date || ''); if (!m) return ''; return m[1] + '/' + m[2] + '/' + m[3] + '(' + '日月火水木金土'[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + ')'; }
+  function sessDay(a) { var s = D.sessions.filter(function (x) { return x.id === a.session_id; })[0]; return dayOf(s) || (a.session_label || '（日程なし）').replace(/\s*\d{1,2}:\d{2}.*$/, ''); }
   function fillFilters() {
     var keep = function (id, html) { var el = $(id), v = el.value; el.innerHTML = html; el.value = v; if (el.value !== v) el.value = ''; };
-    keep('fSess', '<option value="">すべての回</option>' + D.sessions.slice().reverse().map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.label) + (s.status === 'open' ? '（受付中）' : '') + '</option>'; }).join('') + '<option value="none">' + esc('参加希望だが日程が合わない') + '</option><option value="only">申込なし（アンケートのみ）</option>');
-    keep('fRef', '<option value="">すべて</option>' + WBN.REFERRERS.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '<option value="-">（アンケート未回答）</option>');
+    keep('fSess', '<option value="">すべての回</option>' + D.sessions.slice().reverse().map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(dayOf(s) || s.label) + (s.status === 'open' ? '（受付中）' : '') + '</option>'; }).join('') + '<option value="none">' + esc('参加希望だが日程が合わない') + '</option><option value="only">申込なし（アンケートのみ）</option>');
+    var refs = WBN.REFERRERS.slice(); D.surveys.forEach(function (x) { if (x.referrer && refs.indexOf(x.referrer) < 0) refs.push(x.referrer); });
+    keep('fRef', '<option value="">すべて</option>' + refs.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '<option value="-">（アンケート未回答）</option>');
     var ss = {}; rows.forEach(function (r) { var v = salesOf(r); if (v) ss[v] = 1; });
     $('salesList').innerHTML = Object.keys(ss).sort().map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
     keep('fSales', '<option value="">すべて</option><option value="-">（未記入）</option>' + Object.keys(ss).sort().map(function (v) { return '<option>' + esc(v) + '</option>'; }).join(''));
@@ -214,7 +236,7 @@ td .sw{display:flex;gap:6px;align-items:center}
     $('tb').innerHTML = view.map(function (r, i) {
       var a = r.app || {}, s = r.sv, hot = s && HOT.indexOf(s.next_step) >= 0;
       return '<tr data-i="' + i + '">' +
-        '<td>' + (r.app ? (a.session_id === 'none' ? '<span class="pill p-no">日程合わず</span>' : esc(sessName(r.app))) : '<span class="pill p-none">申込なし</span>') + '</td>' +
+        '<td class="nw">' + (r.app ? (a.session_id === 'none' ? '<span class="pill p-no">日程合わず</span>' : esc(sessDay(r.app))) : '<span class="pill p-none">申込なし</span>') + '</td>' +
         '<td>' + esc(fmt(a.created_at).slice(0, 10)) + '</td><td class="wrap2">' + esc(a.company || (s && s.company) || '') + '</td><td>' + esc(a.name || (s && s.name) || '') + '</td>' +
         '<td class="wrap2">' + esc(a.industry || '') + '</td><td>' + esc(a.employees || '') + '</td>' +
         '<td>' + (s ? '<span class="pill p-sv">回答' + (r.surveys.length > 1 ? ' ' + r.surveys.length + '件' : '') + '</span>' : '<span class="meta">未回答</span>') + '</td>' +
@@ -284,23 +306,31 @@ td .sw{display:flex;gap:6px;align-items:center}
   });
   $('dClose').onclick = function () { $('dlg').close(); };
   // ---- 開催回 ----
+  var remindDefault = '10:00';
+  function todayJst() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
   function renderSess() {
     var n = {}; D.applications.forEach(function (a) { n[a.session_id] = (n[a.session_id] || 0) + 1; });
     $('sessList').innerHTML = D.sessions.slice().reverse().map(function (s) {
-      return '<div class="row"><b>' + esc(s.label) + '</b><span class="pill ' + (s.status === 'open' ? 'p-sv' : 'p-no') + '">' + (s.status === 'open' ? '受付中' : '受付終了') + '</span><span class="meta">申込 ' + (n[s.id] || 0) + '件</span>' +
+      var rt = s.remind_time || remindDefault, early = s.start && s.start <= rt;
+      var rinfo = s.reminded_at ? (/^skip/.test(s.reminded_at) ? 'リマインド: 送らず（時刻が終了後）' : 'リマインド: 送信済み（' + (s.remind_count || 0) + '通・' + esc(fmt(s.reminded_at)) + '）') : (s.date < todayJst() ? 'リマインド: なし（過去の回）' : 'リマインド: ' + esc(s.date.slice(5).replace('-', '/')) + ' ' + esc(rt) + ' に送信予定' + (early ? ' <b style="color:var(--c-danger)">※開始時刻より遅いので送る時刻を直してください</b>' : ''));
+      return '<div class="row"><b>' + esc(s.label) + '<br><span class="meta" style="font-weight:400">参加URL: ' + (s.zoom_url ? esc(s.zoom_url) : '<span style="color:var(--c-danger)">未入力</span>') + '<br>' + rinfo + '</span></b><span class="pill ' + (s.status === 'open' ? 'p-sv' : 'p-no') + '">' + (s.status === 'open' ? '受付中' : '受付終了') + '</span><span class="meta">申込 ' + (n[s.id] || 0) + '件</span>' +
+        (s.date >= todayJst() ? '<button class="btn btn-ghost" type="button" data-remind="' + esc(s.id) + '">今すぐリマインドを送る</button>' : '') +
         '<button class="btn btn-ghost" type="button" data-toggle="' + esc(s.id) + '">' + (s.status === 'open' ? '受付を終了する' : '受付を再開する') + '</button>' +
-        '<button class="btn btn-ghost" type="button" data-edit="' + esc(s.id) + '">日時・表示名を直す</button></div>';
+        '<button class="btn btn-ghost" type="button" data-edit="' + esc(s.id) + '">日時・参加URLなどを直す</button></div>';
     }).join('') || '<p class="meta">開催回はまだありません。</p>';
   }
   $('addSess').addEventListener('submit', function (e) {
-    e.preventDefault(); var f = e.target, b = { date: f.date.value, start: f.start.value, end: f.end.value, label: f.label.value.trim() };
+    e.preventDefault(); var f = e.target, b = { date: f.date.value, start: f.start.value, end: f.end.value, label: f.label.value.trim(), zoom_url: f.zoom_url.value.trim(), remind_time: f.remind_time.value };
     WBN.api('/api/admin/session', b, key).then(function () { f.reset(); f.start.value = '17:00'; f.end.value = '18:00'; toast('開催回を追加しました（申込フォームに出ます）'); load(true); }, function (er) { toast(er.message, true); });
   });
   $('sessList').addEventListener('click', function (e) {
+    var rm = e.target.dataset.remind;
+    if (rm) { var sr = D.sessions.filter(function (x) { return x.id === rm; })[0]; if (!confirm(sr.label + ' の申込者全員にリマインドを今すぐ送りますか？' + (sr.reminded_at && !/^skip/.test(sr.reminded_at) ? '\n（この回はもう送ってあります。もう一度送ることになります）' : ''))) return;
+      WBN.api('/api/admin/remind/send', { session_id: rm }, key).then(function (r) { toast(r.n + '通を順番待ちに入れました（5分以内に送られます）'); load(true); }, function (er) { toast(er.message, true); }); return; }
     var t = e.target.dataset.toggle, ed = e.target.dataset.edit, id = t || ed; if (!id) return;
-    var s = D.sessions.filter(function (x) { return x.id === id; })[0], b = { id: s.id, date: s.date, start: s.start, end: s.end, label: s.label === sessDefault(s) ? '' : s.label, status: s.status };
+    var s = D.sessions.filter(function (x) { return x.id === id; })[0], b = { id: s.id, date: s.date, start: s.start, end: s.end, label: s.label === sessDefault(s) ? '' : s.label, status: s.status, zoom_url: s.zoom_url || '', remind_time: s.remind_time || '' };
     if (t) b.status = s.status === 'open' ? 'closed' : 'open';
-    if (ed) { var d = prompt('開催日（例 2026-12-10）', s.date); if (d == null) return; var st = prompt('開始（例 17:00）', s.start); if (st == null) return; var en = prompt('終了（例 18:00）', s.end); if (en == null) return; var lb = prompt('表示名（空なら自動）', b.label); if (lb == null) return; b.date = d.trim(); b.start = st.trim(); b.end = en.trim(); b.label = lb.trim(); }
+    if (ed) { var d = prompt('開催日（例 2026-12-10）', s.date); if (d == null) return; var st = prompt('開始（例 17:00）', s.start); if (st == null) return; var en = prompt('終了（例 18:00）', s.end); if (en == null) return; var lb = prompt('表示名（空なら自動）', b.label); if (lb == null) return; var zu = prompt('参加URL（Zoom など・https:// から）', b.zoom_url); if (zu == null) return; var rtm = prompt('リマインドを送る時刻（例 08:30・空ならいつもの時刻）', b.remind_time); if (rtm == null) return; b.date = d.trim(); b.start = st.trim(); b.end = en.trim(); b.label = lb.trim(); b.zoom_url = zu.trim(); b.remind_time = rtm.trim(); }
     WBN.api('/api/admin/session', b, key).then(function () { toast('保存しました'); load(true); }, function (er) { toast(er.message, true); });
   });
   function sessDefault(s) { var W = '日月火水木金土', m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.date || ''); if (!m) return ''; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return m[1] + '年' + (+m[2]) + '月' + (+m[3]) + '日(' + W[d.getUTCDay()] + ') ' + (s.start || '') + (s.end ? '〜' + s.end : (s.start ? '〜' : '')); }
@@ -317,13 +347,13 @@ td .sw{display:flex;gap:6px;align-items:center}
   };
   // ---- 自動返信の設定 ----
   var lastField = null;
-  ['sSubject', 'sBody', 'sBodyNone'].forEach(function (id) { $(id).addEventListener('focus', function () { lastField = this; }); });
+  ['sSubject', 'sBody', 'sBodyNone', 'rSubject', 'rBody'].forEach(function (id) { $(id).addEventListener('focus', function () { lastField = this; }); });
   [].forEach.call(document.querySelectorAll('.ph'), function (b) { b.onclick = function () { var f = lastField || $('sBody'), p = f.selectionStart || f.value.length; f.value = f.value.slice(0, p) + b.textContent + f.value.slice(f.selectionEnd || p); f.focus(); f.selectionStart = f.selectionEnd = p + b.textContent.length; }; });
   function loadSettings() {
     return WBN.api('/api/admin/settings', null, key).then(function (r) {
-      var st = r.settings; $('sOn').checked = st.autoreply !== 'off'; $('sFrom').value = st.from_name; $('sSubject').value = st.subject; $('sBody').value = st.body; $('sBodyNone').value = st.body_none;
+      var st = r.settings; $('sOn').checked = st.autoreply !== 'off'; $('sFrom').value = st.from_name; $('sSubject').value = st.subject; $('sBody').value = st.body; $('sBodyNone').value = st.body_none; $('rOn').checked = st.remind !== 'off'; $('rTime').value = st.remind_time; $('rSubject').value = st.remind_subject; $('rBody').value = st.remind_body; remindDefault = st.remind_time || '10:00';
       if (!$('sTestTo').value) $('sTestTo').value = localStorage.getItem('wbn-test-to') || '';
-      $('mlog').innerHTML = r.mails.map(function (m) { return '<tr><td>' + esc(fmt(m.created_at)) + '</td><td>' + esc(m.to_addr) + '</td><td>' + esc(m.subject) + '</td><td>' + ({ auto: '自動', test: 'テスト', resend: '再送' }[m.kind] || esc(m.kind)) + '</td><td class="st-' + esc(m.status) + '">' + ({ sent: '送信済み', queued: '順番待ち', error: 'エラー ' + esc(m.error) }[m.status] || esc(m.status)) + '</td><td>' + esc(fmt(m.sent_at)) + '</td></tr>'; }).join('') || '<tr><td colspan="6" class="meta">まだありません</td></tr>';
+      $('mlog').innerHTML = r.mails.map(function (m) { return '<tr><td>' + esc(fmt(m.created_at)) + '</td><td>' + esc(m.to_addr) + '</td><td>' + esc(m.subject) + '</td><td>' + ({ auto: '自動返信', test: 'テスト', resend: '再送', remind: 'リマインド', remind_test: 'リマインドのテスト' }[m.kind] || esc(m.kind)) + '</td><td class="st-' + esc(m.status) + '">' + ({ sent: '送信済み', queued: '順番待ち', error: 'エラー ' + esc(m.error) }[m.status] || esc(m.status)) + '</td><td>' + esc(fmt(m.sent_at)) + '</td></tr>'; }).join('') || '<tr><td colspan="6" class="meta">まだありません</td></tr>';
     }, function (e) { toast(e.message, true); });
   }
   function curSettings() { return { autoreply: $('sOn').checked ? 'on' : 'off', from_name: $('sFrom').value, subject: $('sSubject').value, body: $('sBody').value, body_none: $('sBodyNone').value }; }
@@ -331,9 +361,15 @@ td .sw{display:flex;gap:6px;align-items:center}
   $('sOn').onchange = function () { $('sSave').click(); };
   function testSend(none) { var to = $('sTestTo').value.trim(); if (!to) { toast('テスト送信の宛先を入れてください', true); $('sTestTo').focus(); return; } localStorage.setItem('wbn-test-to', to);
     var b = curSettings(); b.to = to; b.none = !!none; WBN.api('/api/admin/mail/test', b, key).then(function () { toast('テスト送信を順番待ちに入れました（5分以内に届きます）'); loadSettings(); }, function (e) { toast(e.message, true); }); }
+  function remindSettings() { return { remind: $('rOn').checked ? 'on' : 'off', remind_time: $('rTime').value, remind_subject: $('rSubject').value, remind_body: $('rBody').value }; }
+  $('rSave').onclick = function () { WBN.api('/api/admin/settings', remindSettings(), key).then(function () { toast('リマインドの設定を保存しました'); loadSettings(); load(true); }, function (e) { toast(e.message, true); }); };
+  $('rOn').onchange = function () { $('rSave').click(); };
+  $('rTest').onclick = function () { var to = $('sTestTo').value.trim(); if (!to) { toast('テスト送信の宛先を入れてください', true); $('sTestTo').focus(); return; } localStorage.setItem('wbn-test-to', to);
+    var b = remindSettings(); b.to = to; b.from_name = $('sFrom').value; var up = D.sessions.filter(function (x) { return x.date >= todayJst(); })[0]; if (up) b.session_id = up.id;
+    WBN.api('/api/admin/remind/test', b, key).then(function () { toast('リマインドのテスト送信を順番待ちに入れました（5分以内に届きます）'); loadSettings(); }, function (e) { toast(e.message, true); }); };
   $('sTest').onclick = function () { testSend(false); }; $('sTestNone').onclick = function () { testSend(true); };
   setInterval(function () { if (!$('dlg').open && document.visibilityState === 'visible' && document.activeElement.tagName !== 'INPUT') load(true); }, 120000); // 2分ごとに新しい申込を取り込む
-  load(true);
+  load(true).then(function () { if (key) WBN.api('/api/admin/settings', null, key).then(function (r) { remindDefault = r.settings.remind_time || '10:00'; if (D) renderSess(); }, function () {}); });
 })();
 </script>
 </body>

@@ -18,6 +18,7 @@ const m = await (await br.newContext({ viewport: { width: 390, height: 844 } }))
 await m.goto(B); await m.waitForSelector('[data-q=session_id] .choice');
 await m.click('#send'); check(await m.isVisible('[data-q=session_id] .err') && (await m.textContent('[data-q=email] .err')).includes('メールアドレス'), '未入力で送るとその欄のそばにエラー');
 await m.click('[data-q=session_id] .choice >> nth=0');
+check(await m.isVisible('[data-q=referrer] .err'), '申込フォームでも紹介元は必須'); await m.click('[data-q=referrer] .choice >> text=中広');
 await m.fill('[name=email]', 'Yamada@Example.co.jp'); await m.fill('[name=company]', '株式会社テスト工業'); await m.selectOption('[name=industry]', '製造'); await m.evaluate(() => document.activeElement.blur());
 await m.waitForTimeout(800); await m.check('[data-q=employees] input >> nth=1'); check(await m.isChecked('[data-q=employees] input >> nth=1'), '従業員数を選べる'); await m.fill('[name=name]', '山田 太郎'); await m.fill('[name=wish]', '見積作成をAIで楽にしたい');
 await m.screenshot({ path: path.join(shots, 'apply-mobile.png'), fullPage: true });
@@ -25,7 +26,7 @@ await m.click('#send'); await m.waitForSelector('#done:not([hidden])');
 check((await m.textContent('#doneText')).includes('2099年12月24日'), '申込できて日程が出る（フォームは時刻つき）');
 // 2人目は日程が合わない、3人目はアンケートのみ
 await m.goto(B); await m.waitForSelector('[data-q=session_id] .choice');
-await m.click('[data-q=session_id] .choice >> text=日程が合わない'); await m.fill('[name=email]', 'sato@b.jp'); await m.fill('[name=company]', '有限会社サトウ'); await m.fill('[name=name]', '佐藤花子');
+await m.click('[data-q=session_id] .choice >> text=日程が合わない'); await m.click('[data-q=referrer] .choice >> text=ケイ・クリエイト'); await m.fill('[name=email]', 'sato@b.jp'); await m.fill('[name=company]', '有限会社サトウ'); await m.fill('[name=name]', '佐藤花子');
 await m.click('#send'); await m.waitForSelector('#done:not([hidden])'); check((await m.textContent('#doneText')).includes('次回'), '日程が合わない申込');
 // アンケート（申込と同じメールを大文字違いで）
 await m.goto(B + 'survey.html?email=YAMADA@example.co.jp'); await m.waitForSelector('[data-q=referrer] .choice');
@@ -45,7 +46,7 @@ const rows = await rowsOf(p);
 const yam = rows.find((r) => r.includes('山田'));
 check(rows.length === 3, '一覧は3行（申込2＋アンケートのみ1）: ' + rows.length);
 check(yam && yam.includes('2099/12/24(木)') && !yam.includes('17:00'), '一覧の開催回は日付だけ');
-check(yam && yam.includes('関西ぱど') && yam.includes('非常に満足') && yam.includes('10〜29名'), '申込とアンケートがメールでつながる（大文字小文字の違いも）');
+check(yam && yam.includes('中広') && yam.includes('非常に満足') && yam.includes('10〜29名'), '申込とアンケートがメールでつながる（大文字小文字の違いも）');
 check(rows.some((r) => r.includes('申込なし') && r.includes('中広さん紹介')), '申込のないアンケートは「申込なし」で出る');
 check(yam && yam.includes('送信待ち'), '一覧に自動返信の状態（送信待ち）が出る');
 check(rows[0].includes('日程合わず') && rows[rows.length - 1].includes('申込なし'), '並び順: 日程合わずが一番上・申込なしが一番下');
@@ -55,6 +56,9 @@ check((await p.textContent('#stats')).includes('1相談・BC希望') || (await p
 const salesIn = await p.$((await rowOf(p, '山田')) + ' input.sales'); await salesIn.fill('平山'); await salesIn.press('Tab'); await p.waitForTimeout(600);
 await p.selectOption('#fSales', '平山'); check((await p.$$('#tb tr')).length === 1, '営業担当で絞り込める');
 await p.selectOption('#fSales', ''); await p.selectOption('#fNext', 'hot'); check((await p.$$('#tb tr')).length === 1, '相談・BC希望で絞り込める');
+await p.selectOption('#fNext', ''); await p.click('.stat[data-stat=hot]'); check((await p.$$('#tb tr')).length === 1 && await p.inputValue('#fNext') === 'hot' && (await p.textContent('.stat.on')).includes('相談・BC参加希望'), '「相談・BC参加希望」を押すと絞り込み');
+await p.click('.stat[data-stat=hot]'); check((await p.$$('#tb tr')).length === 3 && await p.inputValue('#fNext') === '', 'もう一度押すと解除');
+await p.click('.stat[data-stat=none]'); check((await p.$$('#tb tr')).length === 1, '「日程が合わない」を押すと絞り込み'); await p.click('.stat[data-stat=all]');
 await p.selectOption('#fNext', ''); await p.fill('#fQ', 'サトウ'); await p.waitForTimeout(300); check((await p.$$('#tb tr')).length === 1, '検索できる'); await p.fill('#fQ', ''); await p.waitForTimeout(300);
 await p.screenshot({ path: path.join(shots, 'admin-list.png') });
 // 「担当する」: 名前を覚えて1クリックで入る
@@ -67,6 +71,10 @@ await p.fill(yr + ' textarea[data-f=consult]', '見積の自動化と議事録')
 await p.click('#reload'); await p.waitForTimeout(700);
 const yr2 = await rowOf(p, "山田"); check(await p.inputValue(yr2 + ' select[data-f=industry]') === '小売' && await p.inputValue(yr2 + ' textarea[data-f=consult]') === '見積の自動化と議事録', "一覧から直接直して保存できる（業種・相談内容）");
 check((await rowsOf(p)).some((t) => t.includes('見積の自動化と議事録')), "相談したい内容が一覧に出る");
+{ const r3 = await rowOf(p, "山田"); await p.fill(r3 + ' input[data-f=created_at][data-t=applications]', '2026-11-30'); await p.press(r3 + ' input[data-f=created_at][data-t=applications]', 'Tab'); await p.waitForTimeout(600);
+  const r4 = await rowOf(p, "山田"); await p.fill(r4 + ' input[data-f=created_at][data-t=surveys]', '2026-12-01'); await p.press(r4 + ' input[data-f=created_at][data-t=surveys]', 'Tab'); await p.waitForTimeout(600);
+  await p.click('#reload'); await p.waitForTimeout(700); const r5 = await rowOf(p, "山田");
+  check(await p.inputValue(r5 + ' input[data-f=created_at][data-t=applications]') === '2026-11-30' && await p.inputValue(r5 + ' input[data-f=created_at][data-t=surveys]') === '2026-12-01', '申込日・回答日を一覧で直せる'); }
 // 自動返信の設定
 await p.click(".tabs button[data-tab=mail]"); await p.waitForFunction(() => document.getElementById("sSubject").value);
 const log = await p.textContent("#mlog"); check((log.match(/順番待ち/g) || []).length === 2 && log.includes("yamada@example.co.jp"), "申込2件の自動返信が順番待ちに入っている");
@@ -82,7 +90,7 @@ await p.click((await rowOf(p, '中広さん紹介')) + ' [data-open]'); await p.
 await p.screenshot({ path: path.join(shots, 'admin-detail.png') });
 const opt = await p.$eval('#dBody select[data-link] option:has-text("サトウ")', (o) => o.value); await p.selectOption('#dBody select[data-link]', opt); await p.waitForTimeout(800);
 await p.click('#dClose'); const rows2 = await rowsOf(p);
-check(rows2.length === 2 && rows2.some((r) => r.includes('サトウ') && r.includes('中広')), '手で紐づけ直せる');
+check(rows2.length === 2 && rows2.some((r) => r.includes('サトウ') && r.includes('ケイ・クリエイト') && r.includes('回答')), '手で紐づけ直せる');
 // 詳細で項目を直す
 await p.click((await rowOf(p, '山田')) + ' [data-open]'); await p.waitForSelector('#dlg[open]');
 await p.fill('#dBody textarea[data-f=memo][data-t=applications]', '12/25に電話'); await p.click('#dTitle'); await p.waitForTimeout(600); await p.click('#dClose');

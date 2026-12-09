@@ -19,7 +19,10 @@ body{font-size:15px}
 .wrap{margin:0;padding:16px 20px}
 /* 上段: 件数は1行のバー（2026-12-09 スタイリッシュに） */
 .stats{display:flex;gap:0;margin-bottom:10px;background:#fff;border:1px solid var(--c-border);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
-.stat{flex:1;display:flex;align-items:center;gap:10px;padding:10px 18px;border-right:1px solid #edf0f5;position:relative;min-width:0}
+.stat{flex:1;display:flex;align-items:center;gap:10px;padding:10px 18px;border:0;border-right:1px solid #edf0f5;position:relative;min-width:0;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.stat:hover{background:#f4f7fd}
+.stat.on{background:#eaf1ff;box-shadow:inset 0 -3px 0 var(--acc,var(--c-primary))}
+.stat.on span{color:var(--c-text)}
 .stat:last-child{border-right:0}
 .stat::before{content:"";width:6px;height:28px;border-radius:3px;background:var(--acc,var(--c-primary));flex:none}
 .stat:nth-child(1){--acc:#1d4ed8}.stat:nth-child(2){--acc:#94a3b8}.stat:nth-child(3){--acc:#0f766e}.stat:nth-child(4){--acc:#d97706}.stat:nth-child(5){--acc:#dc2626}
@@ -37,7 +40,8 @@ body{font-size:15px}
 .count{margin-left:auto;flex:none;color:#fff;background:var(--c-primary-dark);border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;white-space:nowrap}
 .tbl-wrap{background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);overflow:auto;max-height:calc(100vh - 290px)}
 table{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px}
-#list-tbl{table-layout:fixed;min-width:1790px}
+#list-tbl{table-layout:fixed;min-width:1830px}
+#list-tbl input[type=date].ed{font-size:13px;padding:4px 2px;font-variant-numeric:tabular-nums}
 #list-tbl td{padding:4px 6px}
 #list-tbl .ed{width:100%;font:inherit;font-size:14px;color:var(--c-text);background:transparent;border:1px solid transparent;border-radius:6px;padding:4px 6px;min-height:34px}
 #list-tbl .ed:hover{border-color:var(--c-border);background:#fff}
@@ -126,17 +130,17 @@ td .sw{display:flex;gap:6px;align-items:center}
     <div class="filters">
       <label>開催回<select id="fSess"></select></label>
       <label>紹介元<select id="fRef"></select></label>
-      <label>今後の希望<select id="fNext"><option value="">すべて</option><option value="hot">相談・BC希望</option><option value="none">現時点では特になし</option></select></label>
+      <label>今後の希望<select id="fNext"><option value="">すべて</option><option value="hot">相談・BC参加希望</option><option value="none">現時点では特になし</option></select></label>
       <label>アンケート<select id="fSv"><option value="">すべて</option><option value="yes">回答あり</option><option value="no">未回答</option><option value="only">申込なし（アンケートのみ）</option></select></label>
       <label>営業担当<select id="fSales"></select></label>
       <label class="q">検索<input type="search" id="fQ" placeholder="会社名・氏名・メールなど"></label>
       <span class="count" id="count"></span>
     </div>
     <div class="tbl-wrap"><table id="list-tbl">
-      <colgroup><col style="width:128px"><col style="width:88px"><col style="width:170px"><col style="width:104px"><col style="width:118px"><col style="width:96px"><col style="width:84px"><col style="width:70px"><col style="width:112px"><col style="width:120px"><col style="width:164px"><col style="width:210px"><col style="width:210px"><col style="width:148px"><col style="width:62px"></colgroup>
+      <colgroup><col style="width:128px"><col style="width:122px"><col style="width:160px"><col style="width:100px"><col style="width:108px"><col style="width:92px"><col style="width:80px"><col style="width:66px"><col style="width:122px"><col style="width:104px"><col style="width:108px"><col style="width:150px"><col style="width:184px"><col style="width:184px"><col style="width:144px"><col style="width:58px"></colgroup>
       <thead><tr>
         <th class="grp-a">開催回</th><th class="grp-a">申込日</th><th class="grp-a">会社名</th><th class="grp-a">参加者名</th><th class="grp-a">業種</th><th class="grp-a">従業員</th><th class="grp-a">自動返信</th>
-        <th class="grp-s">アンケート</th><th class="grp-s">紹介元</th><th class="grp-s">満足度</th><th class="grp-s">今後の希望</th><th class="grp-s">参考になった内容・詳しく知りたい内容</th><th class="grp-s">相談したい内容・課題</th><th>営業担当</th><th></th>
+        <th class="grp-s">アンケート</th><th class="grp-s">回答日</th><th>紹介元</th><th class="grp-s">満足度</th><th class="grp-s">今後の希望</th><th class="grp-s">参考になった内容・詳しく知りたい内容</th><th class="grp-s">相談したい内容・課題</th><th>営業担当</th><th></th>
       </tr></thead>
       <tbody id="tb"></tbody>
     </table><div class="empty" id="empty" hidden>条件に合う行はありません</div></div>
@@ -235,8 +239,8 @@ td .sw{display:flex;gap:6px;align-items:center}
   function fillFilters() {
     var keep = function (id, html) { var el = $(id), v = el.value; el.innerHTML = html; el.value = v; if (el.value !== v) el.value = ''; };
     keep('fSess', '<option value="">すべての回</option>' + D.sessions.slice().reverse().map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(dayOf(s) || s.label) + (s.status === 'open' ? '（受付中）' : '') + '</option>'; }).join('') + '<option value="none">' + esc('参加希望だが日程が合わない') + '</option><option value="only">申込なし（アンケートのみ）</option>');
-    var refs = WBN.REFERRERS.slice(); D.surveys.forEach(function (x) { if (x.referrer && refs.indexOf(x.referrer) < 0) refs.push(x.referrer); });
-    keep('fRef', '<option value="">すべて</option>' + refs.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '<option value="-">（アンケート未回答）</option>');
+    var refs = WBN.REFERRERS.slice(); D.applications.concat(D.surveys).forEach(function (x) { if (x.referrer && refs.indexOf(x.referrer) < 0) refs.push(x.referrer); });
+    keep('fRef', '<option value="">すべて</option>' + refs.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '<option value="-">（未回答）</option>');
     var ss = {}; rows.forEach(function (r) { var v = salesOf(r); if (v) ss[v] = 1; });
     $('salesList').innerHTML = Object.keys(ss).sort().map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
     keep('fSales', '<option value="">すべて</option><option value="-">（未記入）</option>' + Object.keys(ss).sort().map(function (v) { return '<option>' + esc(v) + '</option>'; }).join(''));
@@ -245,7 +249,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   function match(r) {
     var fs = $('fSess').value, fr = $('fRef').value, fn = $('fNext').value, fv = $('fSv').value, fsa = $('fSales').value, q = $('fQ').value.normalize('NFKC').trim().toLowerCase();
     if (fs === 'only' ? r.app : fs === 'none' ? !(r.app && r.app.session_id === 'none') : fs && !(r.app && r.app.session_id === fs)) return false;
-    if (fr === '-' ? r.sv : fr && !(r.sv && r.sv.referrer === fr)) return false;
+    if (fr === '-' ? refOf(r) : fr && refOf(r) !== fr) return false;
     if (fn === 'hot' && !(r.sv && HOT.indexOf(r.sv.next_step) >= 0)) return false;
     if (fn === 'none' && !(r.sv && r.sv.next_step === '現時点では特になし')) return false;
     if (fv === 'yes' && !r.sv) return false; if (fv === 'no' && r.sv) return false; if (fv === 'only' && r.app) return false;
@@ -253,6 +257,18 @@ td .sw{display:flex;gap:6px;align-items:center}
     if (q) { var hay = [r.app, r.sv].filter(Boolean).map(function (o) { return [o.company, o.name, o.email, o.phone, o.wish, o.useful, o.consult, o.memo, o.sales, o.industry].join(' '); }).join(' ').normalize('NFKC').toLowerCase(); if (hay.indexOf(q) < 0) return false; }
     return true;
   }
+  var STAT_KEYS = ['all', 'none', 'sv', 'only', 'hot'];
+  function statOn() {
+    var fs = $('fSess').value, fv = $('fSv').value, fn = $('fNext').value;
+    if (fn === 'hot') return 'hot'; if (fs === 'none') return 'none'; if (fv === 'only') return 'only'; if (fv === 'yes') return 'sv';
+    return !fs && !fv && !fn ? 'all' : '';
+  }
+  $('stats').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-stat]'); if (!b) return; var k = b.dataset.stat, was = statOn() === k;
+    $('fSess').value = ''; $('fSv').value = ''; $('fNext').value = '';
+    if (!was) { if (k === 'none') $('fSess').value = 'none'; if (k === 'sv') $('fSv').value = 'yes'; if (k === 'only') $('fSv').value = 'only'; if (k === 'hot') $('fNext').value = 'hot'; }
+    render();
+  });
   function grp(r) { return r.app ? (r.app.session_id === 'none' ? 0 : 1) : 2; }
   function sessDate(r) { if (!r.app) return ''; var x = D.sessions.filter(function (y) { return y.id === r.app.session_id; })[0]; return x ? x.date : ''; }
   function byDefault(x, y) {
@@ -263,19 +279,21 @@ td .sw{display:flex;gap:6px;align-items:center}
   function render() {
     view = rows.filter(match).sort(byDefault);
     var apps = view.filter(function (r) { return r.app; });
-    var st = [['申込', apps.filter(function (r) { return r.app.session_id !== 'none'; }).length], ['日程が合わない', apps.filter(function (r) { return r.app.session_id === 'none'; }).length], ['アンケート回答', view.filter(function (r) { return r.sv; }).length], ['うち申込なし', view.filter(function (r) { return !r.app; }).length], ['相談・BC希望', view.filter(function (r) { return r.sv && HOT.indexOf(r.sv.next_step) >= 0; }).length]];
-    $('stats').innerHTML = st.map(function (x) { return '<div class="stat"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>'; }).join('');
+    var st = [['申込', apps.filter(function (r) { return r.app.session_id !== 'none'; }).length], ['日程が合わない', apps.filter(function (r) { return r.app.session_id === 'none'; }).length], ['アンケート回答', view.filter(function (r) { return r.sv; }).length], ['うち申込なし', view.filter(function (r) { return !r.app; }).length], ['相談・BC参加希望', view.filter(function (r) { return r.sv && HOT.indexOf(r.sv.next_step) >= 0; }).length]];
+    var on = statOn();
+    $('stats').innerHTML = st.map(function (x, k) { var key = STAT_KEYS[k]; return '<button type="button" class="stat' + (on === key ? ' on' : '') + '" data-stat="' + key + '" aria-pressed="' + (on === key) + '" title="押すとこの条件で絞り込み（もう一度押すと解除）"><b>' + x[1] + '</b><span>' + x[0] + '</span></button>'; }).join('');
     $('count').textContent = view.length + ' 件';
     $('tb').innerHTML = view.map(function (r, i) {
       var a = r.app, s = r.sv, who = a || s, hot = s && HOT.indexOf(s.next_step) >= 0;
       return '<tr data-i="' + i + '"' + (a && a.session_id === 'none' ? ' class="r-none"' : '') + '>' +
         '<td>' + (a ? sessCell(a) : '<span class="pill p-no">申込なし</span>') + '</td>' +
-        '<td class="ro">' + esc(fmt(a ? a.created_at : '').slice(0, 10)) + '</td>' +
+        '<td>' + (a ? ed(a, 'applications', 'created_at', '申込日', 'date') : '') + '</td>' +
         '<td>' + ed(who, a ? 'applications' : 'surveys', 'company', '会社名') + '</td><td>' + ed(who, a ? 'applications' : 'surveys', 'name', '参加者名') + '</td>' +
         '<td>' + (a ? ed(a, 'applications', 'industry', '業種', WBN.INDUSTRIES) : '') + '</td><td>' + (a ? ed(a, 'applications', 'employees', '従業員数', WBN.EMPLOYEES) : '') + '</td>' +
         '<td>' + (a ? mailCell(a) : '') + '</td>' +
         '<td>' + (s ? '<span class="pill p-sv">回答' + (r.surveys.length > 1 ? ' ' + r.surveys.length + '件' : '') + '</span>' : '<span class="meta">未回答</span>') + '</td>' +
-        '<td>' + (s ? ed(s, 'surveys', 'referrer', '紹介元', WBN.REFERRERS) : '') + '</td><td>' + (s ? ed(s, 'surveys', 'satisfaction', '満足度', WBN.SATISFACTION) : '') + '</td>' +
+        '<td>' + (s ? ed(s, 'surveys', 'created_at', '回答日', 'date') : '') + '</td>' +
+        '<td>' + refCell(r) + '</td><td>' + (s ? ed(s, 'surveys', 'satisfaction', '満足度', WBN.SATISFACTION) : '') + '</td>' +
         '<td>' + (s ? ed(s, 'surveys', 'next_step', '今後の希望', WBN.NEXT_STEP, hot ? 'hot' : '') : '') + '</td>' +
         '<td>' + (s ? ed(s, 'surveys', 'useful', '参考になった内容', 'ta') : '') + '</td><td>' + (s ? ed(s, 'surveys', 'consult', '相談したい内容', 'ta') : '') + '</td>' +
         '<td><div class="sw"><input class="sales" list="salesList" data-i="' + i + '" value="' + esc(salesOf(r)) + '" aria-label="営業担当">' + (salesOf(r) ? '' : '<button type="button" class="btn btn-ghost take" data-take="' + i + '">担当する</button>') + '</div></td>' +
@@ -287,6 +305,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   function ed(o, table, field, label, opts, cls) {
     var v = o[field] == null ? '' : String(o[field]), at = ' class="ed' + (cls ? ' ' + cls : '') + '" data-t="' + table + '" data-id="' + esc(o.id) + '" data-f="' + field + '" aria-label="' + esc(label) + '" title="' + esc(v) + '"';
     if (opts === 'ta') return '<textarea' + at + '>' + esc(v) + '</textarea>';
+    if (opts === 'date') { var dv = v ? new Date(new Date(v).getTime() + 9 * 3600e3).toISOString().slice(0, 10) : ''; return '<input type="date"' + at.replace(/ title="[^"]*"/, ' title="' + esc(fmt(v)) + '"') + ' value="' + dv + '">'; }
     if (Array.isArray(opts)) return '<select' + at + '><option value=""></option>' + opts.concat(v && opts.indexOf(v) < 0 ? [v] : []).map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
     return '<input type="text"' + at + ' value="' + esc(v) + '">';
   }
@@ -298,14 +317,18 @@ td .sw{display:flex;gap:6px;align-items:center}
     if (m.status === 'queued') return '<span class="pill p-wait" title="5分以内に voice@ から送られます">送信待ち</span>';
     return '<span class="pill p-err" title="' + esc(m.error) + '">エラー</span>';
   }
+  function refOf(r) { return (r.app && r.app.referrer) || (r.sv && r.sv.referrer) || ''; }
+  // 紹介元: 申込の答え（なければアンケートの答え）を出し、直すと申込（申込がない行はアンケート）に入る
+  function refCell(r) { var o = r.app || r.sv, v = refOf(r); return ed(Object.assign({}, o, { referrer: v }), r.app ? 'applications' : 'surveys', 'referrer', '紹介元', WBN.REFERRERS); }
   function sessCell(a) {
     var v = a.session_id, known = D.sessions.some(function (x) { return x.id === v; });
     return '<select class="ed' + (v === 'none' ? ' none' : '') + '" data-t="applications" data-id="' + esc(a.id) + '" data-f="session_id" aria-label="開催回" title="' + esc(a.session_label) + '">' + D.sessions.slice().reverse().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === v ? ' selected' : '') + '>' + esc(dayOf(x)) + '</option>'; }).join('') +
       '<option value="none"' + (v === 'none' ? ' selected' : '') + '>日程合わず</option>' + (!known && v && v !== 'none' ? '<option selected value="' + esc(v) + '">' + esc(sessDay(a)) + '</option>' : (!v ? '<option selected value="">（日程なし）</option>' : '')) + '</select>';
   }
   function save(table, id, field, value) {
-    return WBN.api('/api/admin/update', { table: table, id: id, field: field, value: value }, key).then(function () {
+    return WBN.api('/api/admin/update', { table: table, id: id, field: field, value: value }, key).then(function (res) {
       var list = table === 'applications' ? D.applications : D.surveys, o = list.filter(function (x) { return x.id === id; })[0];
+      if (res && res.value != null) value = res.value;
       if (o) { o[field] = value; if (field === 'session_id') { var s = D.sessions.filter(function (x) { return x.id === value; })[0]; o.session_label = s ? s.label : '参加希望だが今回は日程が合わない'; } }
       toast('保存しました');
     }, function (e) { toast(e.message, true); throw e; });
@@ -326,6 +349,7 @@ td .sw{display:flex;gap:6px;align-items:center}
         rows = WBNLink.build(D.applications, D.surveys);
         if (el.dataset.f === 'next_step') el.classList.toggle('hot', HOT.indexOf(nv) >= 0);
         if (el.dataset.f === 'session_id') { el.classList.toggle('none', nv === 'none'); el.closest('tr').classList.toggle('r-none', nv === 'none'); }
+        if (el.dataset.f === 'created_at') el.title = '保存しました（並び順は「再読み込み」で反映）';
         if (el.dataset.f === 'session_id' || el.dataset.f === 'company' || el.dataset.f === 'name') fillFilters();
       }, function () {}); return;
     }
@@ -333,7 +357,7 @@ td .sw{display:flex;gap:6px;align-items:center}
     var t = r.app ? ['applications', r.app.id] : ['surveys', r.sv.id]; save(t[0], t[1], 'sales', v).then(function () { fillFilters(); render(); });
   });
   // ---- 詳細（すべての項目を直せる） ----
-  var AF = [['session_id', '開催回', 'sess'], ['email', 'メールアドレス'], ['company', '貴社名'], ['industry', '業種', WBN.INDUSTRIES], ['employees', '従業員数', WBN.EMPLOYEES], ['name', 'ご参加者名'], ['title', 'お役職'], ['phone', 'お電話番号'], ['wish', '知りたいこと・お困りごと', 'ta'], ['sales', '営業担当'], ['memo', 'メモ（申込）', 'ta']];
+  var AF = [['session_id', '開催回', 'sess'], ['referrer', '紹介元（申込）', WBN.REFERRERS], ['email', 'メールアドレス'], ['company', '貴社名'], ['industry', '業種', WBN.INDUSTRIES], ['employees', '従業員数', WBN.EMPLOYEES], ['name', 'ご参加者名'], ['title', 'お役職'], ['phone', 'お電話番号'], ['wish', '知りたいこと・お困りごと', 'ta'], ['sales', '営業担当'], ['memo', 'メモ（申込）', 'ta']];
   var SF = [['referrer', '紹介元', WBN.REFERRERS], ['email', 'メールアドレス'], ['company', '貴社名'], ['name', 'ご参加者名'], ['satisfaction', '満足度', WBN.SATISFACTION], ['useful', '参考になった内容・詳しく知りたい内容', 'ta'], ['ai_intent', 'AIを活用したいか', WBN.AI_INTENT], ['next_step', '今後について', WBN.NEXT_STEP], ['consult', '相談したい内容・課題', 'ta'], ['contact_method', '希望の連絡方法', WBN.CONTACT], ['sales', '営業担当（アンケート）'], ['memo', 'メモ（アンケート）', 'ta']];
   function input(table, o, f) {
     var v = o[f[0]] == null ? '' : o[f[0]], at = ' data-t="' + table + '" data-id="' + esc(o.id) + '" data-f="' + f[0] + '"', h;
@@ -407,8 +431,8 @@ td .sw{display:flex;gap:6px;align-items:center}
   document.addEventListener('click', function (e) { var c = e.target.dataset && e.target.dataset.copy; if (!c) return; var el = $(c); el.select(); (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).then(function () { toast('コピーしました'); }, function () { document.execCommand('copy'); toast('コピーしました'); }); });
   $('reload').onclick = function () { load(); };
   $('csv').onclick = function () {
-    var H = ['開催回', '申込日時', 'メールアドレス', '貴社名', '業種', '従業員数', 'ご参加者名', 'お役職', 'お電話番号', '知りたいこと・お困りごと', '営業担当', 'メモ（申込）', 'アンケート回答日時', '紹介元', '満足度', '参考になった内容', 'AIを活用したいか', '今後について', '相談したい内容', '希望の連絡方法', '営業担当（アンケート）', 'メモ（アンケート）', 'アンケートのメール', '紐づけ', '自動返信'];
-    var L = [H].concat(view.map(function (r) { var a = r.app || {}, s = r.sv || {}; return [r.app ? sessName(r.app) : '申込なし', fmt(a.created_at), a.email, a.company, a.industry, a.employees, a.name, a.title, a.phone, a.wish, a.sales, a.memo, fmt(s.created_at), s.referrer, s.satisfaction, s.useful, s.ai_intent, s.next_step, s.consult, s.contact_method, s.sales, s.memo, s.email, r.sv && r.app ? r.how : '', r.app ? (function (m) { return m ? ({ sent: '送信済 ' + fmt(m.sent_at), queued: '送信待ち', error: 'エラー ' + m.error }[m.status] || m.status) : (r.app.source === 'import' ? '' : '未送信'); })(mailOf(r.app)) : '']; }));
+    var H = ['開催回', '申込日時', '紹介元（申込）', 'メールアドレス', '貴社名', '業種', '従業員数', 'ご参加者名', 'お役職', 'お電話番号', '知りたいこと・お困りごと', '営業担当', 'メモ（申込）', 'アンケート回答日時', '紹介元（アンケート）', '満足度', '参考になった内容', 'AIを活用したいか', '今後について', '相談したい内容', '希望の連絡方法', '営業担当（アンケート）', 'メモ（アンケート）', 'アンケートのメール', '紐づけ', '自動返信'];
+    var L = [H].concat(view.map(function (r) { var a = r.app || {}, s = r.sv || {}; return [r.app ? sessName(r.app) : '申込なし', fmt(a.created_at), a.referrer, a.email, a.company, a.industry, a.employees, a.name, a.title, a.phone, a.wish, a.sales, a.memo, fmt(s.created_at), s.referrer, s.satisfaction, s.useful, s.ai_intent, s.next_step, s.consult, s.contact_method, s.sales, s.memo, s.email, r.sv && r.app ? r.how : '', r.app ? (function (m) { return m ? ({ sent: '送信済 ' + fmt(m.sent_at), queued: '送信待ち', error: 'エラー ' + m.error }[m.status] || m.status) : (r.app.source === 'import' ? '' : '未送信'); })(mailOf(r.app)) : '']; }));
     var csv = '﻿' + L.map(function (row) { return row.map(function (v) { v = v == null ? '' : String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'ウェビナー申込_アンケート_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
   };

@@ -3,8 +3,8 @@
 // 管理（ヘッダー X-Admin-Key = secret ADMIN_KEY）: GET /api/admin/data ・ POST /api/admin/session ・ POST /api/admin/update ・ POST /api/admin/delete
 export const NONE = 'none'; // 「参加希望だが今回は日程が合わない」
 export const NONE_LABEL = '参加希望だが今回は日程が合わない';
-export const APP_FIELDS = ['session_id', 'email', 'company', 'industry', 'employees', 'name', 'title', 'phone', 'wish', 'sales', 'memo'];
-export const SURVEY_FIELDS = ['email', 'company', 'name', 'referrer', 'satisfaction', 'useful', 'ai_intent', 'next_step', 'consult', 'contact_method', 'sales', 'memo', 'app_id'];
+export const APP_FIELDS = ['created_at', 'referrer', 'session_id', 'email', 'company', 'industry', 'employees', 'name', 'title', 'phone', 'wish', 'sales', 'memo'];
+export const SURVEY_FIELDS = ['created_at', 'email', 'company', 'name', 'referrer', 'satisfaction', 'useful', 'ai_intent', 'next_step', 'consult', 'contact_method', 'sales', 'memo', 'app_id'];
 const MAX = { wish: 2000, useful: 2000, consult: 2000, memo: 2000 };
 
 export function normEmail(s) { return String(s || '').normalize('NFKC').trim().toLowerCase(); }
@@ -141,7 +141,8 @@ export async function apply(env, b) {
     if (!s || s.status !== 'open') throw new Bad('選んだ日程は受付を終了しました。ページを読み込み直してください');
     label = sessionLabel(s);
   }
-  var f = { company: clean(b.company), name: clean(b.name) };
+  var f = { company: clean(b.company), name: clean(b.name), referrer: clean(b.referrer, 40) };
+  if (!f.referrer) throw new Bad('紹介元の会社を選んでください');
   if (!f.company) throw new Bad('貴社名を入力してください');
   if (!f.name) throw new Bad('ご参加者名を入力してください');
   // 同じメールアドレスの申込があるとき（2026-12-09 オーナー決定）
@@ -156,12 +157,12 @@ export async function apply(env, b) {
     id = prev.id; updated = true;
     var keep = function (k) { return g[k] || prev[k] || ''; }, d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '/');
     var note = prev.session_id === NONE && sid !== NONE ? d + ' 日程が合わない → ' + label + ' に申込（自動で更新）' : d + ' もう一度申込（自動で更新）';
-    await env.DB.prepare('UPDATE applications SET created_at=?,session_id=?,session_label=?,company=?,industry=?,employees=?,name=?,title=?,phone=?,wish=?,memo=?,updated_at=? WHERE id=?')
-      .bind(nowIso(), sid, label, f.company, keep('industry'), keep('employees'), f.name, keep('title'), keep('phone'), keep('wish'), (prev.memo ? prev.memo + '\n' : '') + note, nowIso(), id).run();
+    await env.DB.prepare('UPDATE applications SET created_at=?,session_id=?,session_label=?,referrer=?,company=?,industry=?,employees=?,name=?,title=?,phone=?,wish=?,memo=?,updated_at=? WHERE id=?')
+      .bind(nowIso(), sid, label, f.referrer, f.company, keep('industry'), keep('employees'), f.name, keep('title'), keep('phone'), keep('wish'), (prev.memo ? prev.memo + '\n' : '') + note, nowIso(), id).run();
   } else {
     id = uid();
-    await env.DB.prepare('INSERT INTO applications (id,created_at,session_id,session_label,email,company,industry,employees,name,title,phone,wish,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(id, nowIso(), sid, label, email, f.company, g.industry, g.employees, f.name, g.title, g.phone, g.wish, 'form').run();
+    await env.DB.prepare('INSERT INTO applications (id,created_at,session_id,session_label,referrer,email,company,industry,employees,name,title,phone,wish,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, nowIso(), sid, label, f.referrer, email, f.company, g.industry, g.employees, f.name, g.title, g.phone, g.wish, 'form').run();
   }
   var st = await getSettings(env), mailed = false;
   if (st.autoreply !== 'off') { try { await queueMail(env, { id: id, email: email, company: f.company, name: f.name, session_label: label, session_id: sid, industry: clean(b.industry, 60), title: clean(b.title, 100), zoom_url: s ? s.zoom_url : "", start: s ? s.start : "" }, st); mailed = true; } catch (e) { console.error('queueMail', e); } }
@@ -217,6 +218,13 @@ export async function update(env, b) {
   if (!table) throw new Bad('table が正しくありません');
   var field = String(b.field || ''); if (fields.indexOf(field) < 0) throw new Bad('この項目は直せません');
   var val = field === 'email' ? normEmail(b.value) : clean(b.value, MAX[field] || 300), id = clean(b.id, 40);
+  if (field === 'created_at') { // 日付（YYYY-MM-DD・日本時間）だけ変える。時刻は元のまま
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) throw new Bad('日付は 2026-12-09 の形で入れてください');
+    var cur = await env.DB.prepare('SELECT created_at FROM ' + table + ' WHERE id=? AND deleted=0').bind(id).first(); if (!cur) throw new Bad('この行は見つかりません');
+    var jt = new Date(new Date(cur.created_at).getTime() + 9 * 3600e3).toISOString().slice(10, 19); // Thh:mm:ss（日本時間）
+    var nd = new Date(val + jt + '+09:00'); if (isNaN(nd)) throw new Bad('日付が正しくありません');
+    val = nd.toISOString();
+  }
   if (field === 'email' && val && !EMAIL_RE.test(val)) throw new Bad('メールアドレスの形が正しくありません');
   var extra = '', args = [val];
   if (table === 'applications' && field === 'session_id') {
@@ -228,7 +236,7 @@ export async function update(env, b) {
   var st = env.DB.prepare('UPDATE ' + table + ' SET ' + field + '=?' + extra + ',updated_at=? WHERE id=? AND deleted=0');
   var r = await st.bind.apply(st, args).run();
   if (!r.meta || !r.meta.changes) throw new Bad('この行は見つかりません（ほかの人が削除したかもしれません）');
-  return { ok: true };
+  return { ok: true, value: val };
 }
 // 削除は「ごみ箱」扱い（deleted=1）。restore で戻せる
 export async function del(env, b) {

@@ -36,6 +36,7 @@
     var opts = sessions.map(function (s) { return { v: s.id, l: s.label }; }).concat([{ v: WBN.NONE, l: noneLabel }]);
     qs.innerHTML =
       WBN.q('ご参加希望日程', true, sessions.length ? WBN.choices('session_id', opts) : '<p class="alert alert-err">現在、受付中の日程はありません。</p>' + WBN.choices('session_id', [{ v: WBN.NONE, l: noneLabel }]), '', 'session_id') +
+      WBN.q('今回のAIウェビナーはどの会社から紹介されましたか？', true, WBN.choices('referrer', WBN.REFERRERS), '1社のみ選択してください。', 'referrer') +
       WBN.q('メールアドレス', true, '<input type="email" name="email" autocomplete="email" inputmode="email" placeholder="例）info@example.co.jp">', '参加URLなどのご案内をお送りします。', 'email') +
       WBN.q('貴社名', true, '<input type="text" name="company" autocomplete="organization">', '', 'company') +
       WBN.q('業種', false, '<select name="industry"><option value="">選択してください</option>' + WBN.INDUSTRIES.map(function (v) { return '<option>' + WBN.esc(v) + '</option>'; }).join('') + '</select>', '', 'industry') +
@@ -49,14 +50,14 @@
   WBN.api('/api/sessions').then(function (r) { build(r.sessions || [], r.noneLabel); }, function (e) {
     qs.innerHTML = '<p class="alert alert-err">' + WBN.esc(e.message) + '（ページを読み込み直してください）</p>'; document.getElementById('send').disabled = true;
   });
-  var RULES = { session_id: function (v) { return v ? '' : 'ご参加希望日程を選んでください'; }, email: function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.normalize('NFKC')) ? '' : (v ? 'メールアドレスの形を確認してください' : 'メールアドレスを入力してください'); }, company: function (v) { return v ? '' : '貴社名を入力してください'; }, name: function (v) { return v ? '' : 'ご参加者名を入力してください'; } };
+  var RULES = { session_id: function (v) { return v ? '' : 'ご参加希望日程を選んでください'; }, referrer: function (v) { return v ? '' : '紹介元の会社を選んでください'; }, email: function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.normalize('NFKC')) ? '' : (v ? 'メールアドレスの形を確認してください' : 'メールアドレスを入力してください'); }, company: function (v) { return v ? '' : '貴社名を入力してください'; }, name: function (v) { return v ? '' : 'ご参加者名を入力してください'; } };
   function check(name) { var card = qs.querySelector('[data-q="' + name + '"]'); var m = RULES[name](WBN.formValue(f, name)); WBN.markError(card, m); return !m; }
   f.addEventListener('change', function (e) { if (RULES[e.target.name] && qs.querySelector('[data-q="' + e.target.name + '"]').classList.contains('invalid')) check(e.target.name); });
   f.addEventListener('submit', function (e) {
     e.preventDefault(); var msg = document.getElementById('msg'); msg.innerHTML = '';
     var bad = Object.keys(RULES).filter(function (n) { return !check(n); });
     if (bad.length) { var c = qs.querySelector('[data-q="' + bad[0] + '"]'); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); var i = c.querySelector('input,select,textarea'); if (i) i.focus({ preventScroll: true }); return; }
-    var body = {}; ['session_id', 'email', 'company', 'industry', 'employees', 'name', 'title', 'phone', 'wish', 'website'].forEach(function (n) { body[n] = WBN.formValue(f, n); });
+    var body = {}; ['session_id', 'referrer', 'email', 'company', 'industry', 'employees', 'name', 'title', 'phone', 'wish', 'website'].forEach(function (n) { body[n] = WBN.formValue(f, n); });
     var btn = document.getElementById('send'); btn.disabled = true; btn.textContent = '送信しています…';
     WBN.api('/api/apply', body).then(function (r) {
       f.hidden = true; var d = document.getElementById('done'); d.hidden = false;

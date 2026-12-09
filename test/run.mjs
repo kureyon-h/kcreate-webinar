@@ -18,13 +18,14 @@ let r = await call('POST', '/api/admin/session', { date: '2026-12-20', start: '1
 check(r.status === 200 && sid, '開催回を追加');
 await call('POST', '/api/admin/session', { date: '2026-11-01', start: '10:00', end: '11:00', status: 'closed' }, A);
 r = await call('GET', '/api/sessions'); check(r.body.sessions.length === 1 && r.body.sessions[0].id === sid, '受付中の回だけフォームに出る');
-r = await call('POST', '/api/apply', { session_id: sid, email: 'Taro@Example.com', company: '株式会社テスト', name: '山田太郎', industry: '製造' });
+r = await call('POST', '/api/apply', { referrer: '中広', session_id: sid, email: 'Taro@Example.com', company: '株式会社テスト', name: '山田太郎', industry: '製造' });
 check(r.status === 200 && r.body.ok, '申込できる');
-check((await call('POST', '/api/apply', { session_id: sid, email: 'bad', company: 'a', name: 'b' })).status === 400, 'メールの形が違うと断る');
-check((await call('POST', '/api/apply', { session_id: '', email: 'a@b.jp', company: 'a', name: 'b' })).status === 400, '日程なしは断る');
-check((await call('POST', '/api/apply', { session_id: NONE, email: 'c@d.jp', company: 'C社', name: '佐藤' })).status === 200, '「日程が合わない」も申込できる');
-check((await call('POST', '/api/apply', { session_id: sid, email: 'x@y.jp', company: 'a', name: 'b' }, { Origin: 'https://evil.example' })).status === 403, 'ほかのサイトからは送れない');
-r = await call('POST', '/api/apply', { session_id: sid, email: 'r@b.jp', company: 'a', name: 'b', website: 'spam' }); check(r.status === 200, 'ロボット欄に入力があっても成功に見せる');
+check((await call('POST', '/api/apply', { referrer: '中広', session_id: sid, email: 'bad', company: 'a', name: 'b' })).status === 400, 'メールの形が違うと断る');
+check((await call('POST', '/api/apply', { referrer: '中広', session_id: '', email: 'a@b.jp', company: 'a', name: 'b' })).status === 400, '日程なしは断る');
+check((await call('POST', '/api/apply', { session_id: NONE, email: 'nr@b.jp', company: 'a', name: 'b' })).status === 400, '申込でも紹介元は必須');
+check((await call('POST', '/api/apply', { referrer: '中広', session_id: NONE, email: 'c@d.jp', company: 'C社', name: '佐藤' })).status === 200, '「日程が合わない」も申込できる');
+check((await call('POST', '/api/apply', { referrer: '中広', session_id: sid, email: 'x@y.jp', company: 'a', name: 'b' }, { Origin: 'https://evil.example' })).status === 403, 'ほかのサイトからは送れない');
+r = await call('POST', '/api/apply', { referrer: '中広', session_id: sid, email: 'r@b.jp', company: 'a', name: 'b', website: 'spam' }); check(r.status === 200, 'ロボット欄に入力があっても成功に見せる');
 r = await call('POST', '/api/survey', { referrer: '中広', email: 'taro@example.com', company: '株式会社テスト', name: '山田太郎', satisfaction: '満足', next_step: '現時点では特になし' });
 check(r.status === 200, 'アンケートを送れる');
 check((await call('POST', '/api/survey', { referrer: '中広', email: 'a@b.jp', company: 'a', name: 'b', satisfaction: '' , next_step: 'x' })).status === 400, 'アンケートの必須を確かめる');
@@ -33,7 +34,12 @@ check(r.body.applications.length === 2 && r.body.surveys.length === 1 && r.body.
 const app = r.body.applications.find((x) => x.email === 'taro@example.com');
 check(app && app.session_label === '2026年12月20日(日) 17:00〜18:00', '申込に開催回の名前が入る');
 check((await call('POST', '/api/admin/update', { table: 'applications', id: app.id, field: 'sales', value: '平山' }, A)).status === 200, '営業担当を書ける');
-check((await call('POST', '/api/admin/update', { table: 'applications', id: app.id, field: 'created_at', value: 'x' }, A)).status === 400, '直せない項目は断る');
+check((await call('POST', '/api/admin/update', { table: 'applications', id: app.id, field: 'source', value: 'x' }, A)).status === 400, '直せない項目は断る');
+check((await call('POST', '/api/admin/update', { table: 'applications', id: app.id, field: 'created_at', value: '12/1' }, A)).status === 400, '申込日の形が違うと断る');
+{ const before = (await call('GET', '/api/admin/data', null, A)).body.applications.find((x) => x.id === app.id).created_at;
+  const rr = await call('POST', '/api/admin/update', { table: 'applications', id: app.id, field: 'created_at', value: '2026-11-30' }, A);
+  const jst = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString();
+  check(rr.status === 200 && jst(rr.body.value).slice(0, 10) === '2026-11-30' && jst(rr.body.value).slice(11, 19) === jst(before).slice(11, 19), '申込日を直せる（日本時間の日付・時刻は元のまま）'); }
 check((await call('POST', '/api/admin/update', { table: 'applications', id: app.id, field: 'session_id', value: NONE }, A)).status === 200, '開催回を付け替え');
 await call('POST', '/api/admin/session', { id: sid, date: '2026-12-21', start: '10:00', end: '11:00' }, A);
 r = await call('GET', '/api/admin/data', null, A);
@@ -52,26 +58,26 @@ await call("POST", "/api/mail/done", { results: q1.map((m) => ({ id: m.id, ok: t
 check((await call("GET", "/api/mail/queue", null, M)).body.mails.length === 0, "送った分は順番待ちから消える");
 r = await call("POST", "/api/admin/settings", { subject: "受付 {会社名}", body: "{氏名}様 {日程}", autoreply: "on" }, A); check(r.status === 200, "設定を保存");
 r = await call("GET", "/api/admin/settings", null, A); check(r.body.settings.subject === "受付 {会社名}" && r.body.mails.length === 2 && r.body.mails.every((m) => m.status === "sent"), "設定と送信の記録を読める");
-await call("POST", "/api/apply", { session_id: sid, email: "n@e.jp", company: "N社", name: "中村" });
+await call("POST", "/api/apply", { referrer: '中広', session_id: sid, email: "n@e.jp", company: "N社", name: "中村" });
 r = await call("GET", "/api/mail/queue", null, M); check(r.body.mails.length === 1 && r.body.mails[0].subject === "受付 N社" && r.body.mails[0].body.startsWith("中村様 2026年12月21日"), "変えた文面で送られる");
 await call("POST", "/api/mail/done", { results: [{ id: r.body.mails[0].id, ok: false, error: "quota" }] }, M);
 r = await call("GET", "/api/admin/data", null, A); check(r.body.mails.some((m) => m.status === "error"), "失敗も記録される");
 const nk = r.body.applications.find((x) => x.email === "n@e.jp"); check((await call("POST", "/api/admin/mail/resend", { app_id: nk.id }, A)).status === 200 && (await call("GET", "/api/mail/queue", null, M)).body.mails.length === 1, "再送できる");
 check((await call("POST", "/api/admin/mail/test", { to: "me@k.jp" }, A)).status === 200, "テスト送信");
 await call("POST", "/api/admin/settings", { autoreply: "off" }, A); const before = (await call("GET", "/api/mail/queue", null, M)).body.mails.length;
-await call("POST", "/api/apply", { session_id: sid, email: "o@e.jp", company: "O社", name: "大野" }); check((await call("GET", "/api/mail/queue", null, M)).body.mails.length === before, "自動返信を止めると送らない");
+await call("POST", "/api/apply", { referrer: '中広', session_id: sid, email: "o@e.jp", company: "O社", name: "大野" }); check((await call("GET", "/api/mail/queue", null, M)).body.mails.length === before, "自動返信を止めると送らない");
 // ---- 同じ人の2回目の申込 ----
 {
   const cnt = async (e) => (await call('GET', '/api/admin/data', null, A)).body.applications.filter((x) => x.email === e);
-  await call('POST', '/api/apply', { session_id: NONE, email: 'again@a.jp', company: '旧社名', name: '再田', phone: '0586-1', industry: '製造' });
-  r = await call('POST', '/api/apply', { session_id: sid, email: 'Again@A.jp', company: '新社名', name: '再田' });
+  await call('POST', '/api/apply', { referrer: '中広', session_id: NONE, email: 'again@a.jp', company: '旧社名', name: '再田', phone: '0586-1', industry: '製造' });
+  r = await call('POST', '/api/apply', { referrer: '中広', session_id: sid, email: 'Again@A.jp', company: '新社名', name: '再田' });
   let L = await cnt('again@a.jp'); check(r.body.updated && L.length === 1 && L[0].session_id === sid && L[0].company === '新社名' && L[0].phone === '0586-1' && L[0].industry === '製造' && /日程が合わない →/.test(L[0].memo), '日程が合わない人が次の回に申し込むと、その行を更新（空欄の項目は前の値を残す・メモに記録）');
-  await call('POST', '/api/apply', { session_id: sid, email: 'again@a.jp', company: '新社名', name: '再田', title: '部長' });
+  await call('POST', '/api/apply', { referrer: '中広', session_id: sid, email: 'again@a.jp', company: '新社名', name: '再田', title: '部長' });
   L = await cnt('again@a.jp'); check(L.length === 1 && L[0].title === '部長', '同じ回にもう一度申し込んでも行は増えない（更新）');
   const s9 = (await call('POST', '/api/admin/session', { date: '2027-03-01', start: '17:00', end: '18:00' }, A)).body.id;
-  r = await call('POST', '/api/apply', { session_id: s9, email: 'again@a.jp', company: '新社名', name: '再田' });
+  r = await call('POST', '/api/apply', { referrer: '中広', session_id: s9, email: 'again@a.jp', company: '新社名', name: '再田' });
   L = await cnt('again@a.jp'); check(!r.body.updated && L.length === 2 && L.some((x) => x.session_id === sid) && L.some((x) => x.session_id === s9), '別の回への2回目の参加は、前の行を残して追加');
-  await call('POST', '/api/apply', { session_id: NONE, email: 'again2@a.jp', company: 'X', name: 'Y' }); await call('POST', '/api/apply', { session_id: NONE, email: 'again2@a.jp', company: 'X', name: 'Y' });
+  await call('POST', '/api/apply', { referrer: '中広', session_id: NONE, email: 'again2@a.jp', company: 'X', name: 'Y' }); await call('POST', '/api/apply', { referrer: '中広', session_id: NONE, email: 'again2@a.jp', company: 'X', name: 'Y' });
   check((await cnt('again2@a.jp')).length === 1, '日程が合わないを2回送っても1行');
 }
 // ---- 開催日のリマインド ----
@@ -80,8 +86,8 @@ const drain = async () => { const q = (await call("GET", "/api/mail/queue", null
 await drain();
 r = await call("POST", "/api/admin/session", { date: "2027-01-15", start: "17:00", end: "18:00", zoom_url: "https://zoom.us/j/123" }, A); const s2 = r.body.id;
 check((await call("POST", "/api/admin/session", { date: "2027-01-15", zoom_url: "zoom.us/x" }, A)).status === 400, "参加URLは https:// から");
-for (const [e, n] of [["p@a.jp", "P"], ["q@a.jp", "Q"], ["P@A.jp", "P2"]]) await call("POST", "/api/apply", { session_id: s2, email: e, company: "X", name: n });
-await call("POST", "/api/apply", { session_id: NONE, email: "z@a.jp", company: "X", name: "Z" });
+for (const [e, n] of [["p@a.jp", "P"], ["q@a.jp", "Q"], ["P@A.jp", "P2"]]) await call("POST", "/api/apply", { referrer: '中広', session_id: s2, email: e, company: "X", name: n });
+await call("POST", "/api/apply", { referrer: '中広', session_id: NONE, email: "z@a.jp", company: "X", name: "Z" });
 const T = (d, t) => new Date(d + "T" + t + ":00+09:00");
 await runReminders(env, T("2027-01-15", "09:55")); check((await drain()).length === 0, "10時より前は送らない");
 await runReminders(env, T("2027-01-14", "10:30")); check((await drain()).length === 0, "前の日は送らない");
@@ -89,12 +95,12 @@ await runReminders(env, T("2027-01-15", "10:00")); let rq = await drain();
 check(rq.length === 2 && rq.every((m) => m.subject === "本日 2027年1月15日(金) 17:00〜18:00" && m.body.includes("https://zoom.us/j/123") && m.body.includes("17:00")), "開催日の10時に参加予定者へ（同じメールは1通・日程が合わない人には送らない・URL差し込み）: " + rq.length);
 await runReminders(env, T("2027-01-15", "10:05")); check((await drain()).length === 0, "同じ回に二度は送らない");
 r = await call("POST", "/api/admin/session", { date: "2027-01-20", start: "10:00", end: "11:00", remind_time: "08:30" }, A); const s3 = r.body.id;
-await call("POST", "/api/apply", { session_id: s3, email: "m@a.jp", company: "X", name: "M" });
+await call("POST", "/api/apply", { referrer: '中広', session_id: s3, email: "m@a.jp", company: "X", name: "M" });
 await runReminders(env, T("2027-01-20", "08:30")); check((await drain()).length === 1, "回ごとに送る時刻を変えられる（10時開始の回は8:30など）");
-r = await call("POST", "/api/admin/session", { date: "2027-01-22", start: "09:00", end: "09:30" }, A); await call("POST", "/api/apply", { session_id: r.body.id, email: "k@a.jp", company: "X", name: "K" });
+r = await call("POST", "/api/admin/session", { date: "2027-01-22", start: "09:00", end: "09:30" }, A); await call("POST", "/api/apply", { referrer: '中広', session_id: r.body.id, email: "k@a.jp", company: "X", name: "K" });
 await runReminders(env, T("2027-01-22", "10:00")); check((await drain()).length === 0, "終わった回には送らない");
 check((await call("POST", "/api/admin/remind/send", { session_id: s2 }, A)).body.n === 2 && (await drain()).length === 2, "手動で今すぐ送れる");
 r = await call("POST", "/api/admin/remind/test", { to: "me@k.jp", session_id: s2 }, A); rq = await drain(); check(rq.length === 1 && rq[0].to_addr === "me@k.jp" && rq[0].body.includes("見本 太郎"), "リマインドのテスト送信");
-await call("POST", "/api/admin/settings", { remind: "off" }, A); r = await call("POST", "/api/admin/session", { date: "2027-02-01", start: "17:00" }, A); await call("POST", "/api/apply", { session_id: r.body.id, email: "w@a.jp", company: "X", name: "W" });
+await call("POST", "/api/admin/settings", { remind: "off" }, A); r = await call("POST", "/api/admin/session", { date: "2027-02-01", start: "17:00" }, A); await call("POST", "/api/apply", { referrer: '中広', session_id: r.body.id, email: "w@a.jp", company: "X", name: "W" });
 await runReminders(env, T("2027-02-01", "12:00")); check((await drain()).length === 0, "リマインドを止めると送らない");
 console.log(ok + " OK / " + ng + " NG"); process.exit(ng ? 1 : 0);

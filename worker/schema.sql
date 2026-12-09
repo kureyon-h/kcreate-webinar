@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS applications (
   id TEXT PRIMARY KEY, created_at TEXT NOT NULL, session_id TEXT DEFAULT '', session_label TEXT DEFAULT '',
   email TEXT DEFAULT '', company TEXT DEFAULT '', industry TEXT DEFAULT '', employees TEXT DEFAULT '', name TEXT DEFAULT '',
-  title TEXT DEFAULT '', phone TEXT DEFAULT '', wish TEXT DEFAULT '', sales TEXT DEFAULT '', memo TEXT DEFAULT '',
+  title TEXT DEFAULT '', phone TEXT DEFAULT '', wish TEXT DEFAULT '', sales TEXT DEFAULT '', memo TEXT DEFAULT '', referrer TEXT DEFAULT '',
   source TEXT DEFAULT 'form', deleted INTEGER DEFAULT 0, updated_at TEXT
 );
 CREATE TABLE IF NOT EXISTS surveys (

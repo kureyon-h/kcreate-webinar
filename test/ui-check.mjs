@@ -76,6 +76,8 @@ await p.fill(yr + ' textarea[data-f=consult]', '見積の自動化と議事録')
 await p.click('#reload'); await p.waitForTimeout(700);
 const yr2 = await rowOf(p, "山田"); check(await p.inputValue(yr2 + ' select[data-f=industry]') === '小売' && await p.inputValue(yr2 + ' textarea[data-f=consult]') === '見積の自動化と議事録', "一覧から直接直して保存できる（業種・相談内容）");
 check((await rowsOf(p)).some((t) => t.includes('見積の自動化と議事録')), "相談したい内容が一覧に出る");
+{ const rm = await rowOf(p, "山田"); await p.fill(rm + ' textarea[data-f=memo]', '一覧から書いたメモ'); await p.press(rm + ' textarea[data-f=memo]', 'Tab'); await p.waitForTimeout(600); await p.click('#reload'); await p.waitForTimeout(700);
+  check(await p.inputValue((await rowOf(p, "山田")) + ' textarea[data-f=memo]') === '一覧から書いたメモ', '一覧の「メモ」に書いて保存できる'); }
 { const r3 = await rowOf(p, "山田"); await p.click(r3 + ' input[data-f=created_at][data-t=applications]'); await p.fill(r3 + ' input[data-f=created_at][data-t=applications]', '2026/11/30'); await p.press(r3 + ' input[data-f=created_at][data-t=applications]', 'Tab'); await p.waitForTimeout(600);
   const r4 = await rowOf(p, "山田"); await p.click(r4 + ' input[data-f=created_at][data-t=surveys]'); await p.fill(r4 + ' input[data-f=created_at][data-t=surveys]', '12/1'); await p.press(r4 + ' input[data-f=created_at][data-t=surveys]', 'Tab'); await p.waitForTimeout(600);
   await p.click('#reload'); await p.waitForTimeout(700); const r5 = await rowOf(p, "山田");

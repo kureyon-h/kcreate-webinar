@@ -72,7 +72,7 @@ th .th span{white-space:normal;line-height:1.25;word-break:break-all;display:-we
 .count{margin-left:auto;flex:none;color:#fff;background:var(--c-primary-dark);border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;white-space:nowrap}
 .tbl-wrap{background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);overflow:auto;max-height:calc(100vh - 290px)}
 table{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px}
-#list-tbl{table-layout:fixed;min-width:1810px}
+#list-tbl{table-layout:fixed;min-width:1868px}
 #list-tbl input.ed.dt{font-size:13px;padding:4px 4px;font-variant-numeric:tabular-nums;text-align:center}
 .wsel{position:relative;min-height:34px;display:flex;align-items:center;border:1px solid transparent;border-radius:6px}
 .wsel:hover{border-color:var(--c-border);background:#fff}
@@ -107,7 +107,8 @@ td.nw{white-space:nowrap}
 .p-hot{background:#fdecea;color:var(--c-danger)}
 .p-sent{background:#e8f1ff;color:var(--c-primary-dark)} .p-wait{background:var(--c-warn-bg);color:var(--c-warn)} .p-err{background:#fdecea;color:var(--c-danger)}
 td input.sales{min-height:34px;padding:4px 6px;font-size:14px;width:100%;min-width:0}
-td .sw .take{flex:none}
+td .sw .take{flex:none;padding:4px 6px;font-size:12px}
+td .sw input.sales{min-width:40px}
 .empty{padding:40px;text-align:center;color:var(--c-muted)}
 /* 詳細 */
 dialog{border:0;border-radius:12px;padding:0;width:min(920px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.3)}
@@ -170,7 +171,7 @@ td .sw{display:flex;gap:6px;align-items:center}
       <label class="q2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="fQ" placeholder="検索（会社名・氏名・メールなど）" aria-label="検索"></label>
       <span class="count" id="count"></span><button type="button" class="btn btn-ghost clr" id="clrAll" hidden>絞り込みを全部外す</button></div>
     <div class="tbl-wrap"><table id="list-tbl">
-      <colgroup><col style="width:128px"><col style="width:72px"><col style="width:150px"><col style="width:100px"><col style="width:108px"><col style="width:92px"><col style="width:80px"><col style="width:72px"><col style="width:72px"><col style="width:104px"><col style="width:108px"><col style="width:200px"><col style="width:164px"><col style="width:164px"><col style="width:144px"><col style="width:58px"></colgroup>
+      <colgroup><col style="width:128px"><col style="width:72px"><col style="width:140px"><col style="width:100px"><col style="width:100px"><col style="width:92px"><col style="width:80px"><col style="width:72px"><col style="width:72px"><col style="width:104px"><col style="width:100px"><col style="width:150px"><col style="width:150px"><col style="width:150px"><col style="width:120px"><col style="width:180px"><col style="width:58px"></colgroup>
       <thead><tr id="thr"></tr></thead>
       <tbody id="tb"></tbody>
     </table><div class="empty" id="empty" hidden>条件に合う行はありません</div></div>
@@ -285,6 +286,7 @@ td .sw{display:flex;gap:6px;align-items:center}
     { k: 'useful', t: '参考になった内容・詳しく知りたい内容', g: 's', v: function (r) { return r.sv ? r.sv.useful || '' : ''; } },
     { k: 'consult', t: '相談したい内容・課題', g: 's', v: function (r) { return r.sv ? r.sv.consult || '' : ''; } },
     { k: 'sales', t: '営業担当', g: '', v: function (r) { return salesOf(r); } },
+    { k: 'memo', t: 'メモ', g: '', v: function (r) { return (r.app ? r.app.memo : r.sv.memo) || ''; } },
     { k: '', t: '', g: '' }
   ];
   var CF = {}, SORT = null, EMPTY = '（空白）';
@@ -393,6 +395,7 @@ td .sw{display:flex;gap:6px;align-items:center}
         '<td>' + (s ? ed(s, 'surveys', 'next_step', '今後の希望', WBN.NEXT_STEP, hot ? 'wrap hot' : 'wrap') : blank('survey', a.id, 'next_step', '今後の希望', WBN.NEXT_STEP)) + '</td>' +
         '<td>' + (s ? ed(s, 'surveys', 'useful', '参考になった内容', 'ta') : blank('survey', a.id, 'useful', '参考になった内容', 'ta')) + '</td><td>' + (s ? ed(s, 'surveys', 'consult', '相談したい内容', 'ta') : blank('survey', a.id, 'consult', '相談したい内容', 'ta')) + '</td>' +
         '<td><div class="sw"><input class="sales" list="salesList" data-i="' + i + '" value="' + esc(salesOf(r)) + '" aria-label="営業担当">' + (salesOf(r) ? '' : '<button type="button" class="btn btn-ghost take" data-take="' + i + '">担当する</button>') + '</div></td>' +
+        '<td>' + ed(a || s, a ? 'applications' : 'surveys', 'memo', 'メモ', 'ta') + '</td>' +
         '<td><button type="button" class="btn btn-ghost open" data-open="' + i + '" aria-label="詳細を開く">詳細</button></td></tr>';
     }).join('');
     $('empty').hidden = view.length > 0;

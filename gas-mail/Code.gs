@@ -1,20 +1,20 @@
 // ウェビナー申込の自動返信 — voice@k-create.co.jp のアカウントで動かす（2026-12-09）
-// Worker（kcreate-webinar）の順番待ちを1分ごとに取りに行き、MailApp で送って結果を返す。送信元は「開始する」を押したアカウント
+// Worker（kcreate-webinar）の順番待ちを5分ごとに取りに行き、MailApp で送って結果を返す。送信元は「開始する」を押したアカウント
 // 開始・停止: voice@ でこのウェブアプリを開いて「開始する」。鍵（MAIL_KEY）は Secret.gs（GitHub には上げない）
 var API = 'https://kcreate-webinar.k-create.workers.dev';
 
 function doGet(e) {
   var a = (e && e.parameter && e.parameter.a) || '', msg = '';
-  if (a === 'start') { startMail(); msg = '開始しました（1分ごとに送信）'; }
+  if (a === 'start') { startMail(); msg = '開始しました（5分ごとに送信）'; }
   if (a === 'stop') { stopMail(); msg = '停止しました'; }
   var on = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'sendQueued'; });
   var me = Session.getActiveUser().getEmail(), url = ScriptApp.getService().getUrl(), left = MailApp.getRemainingDailyQuota();
   return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width"><div style="font:16px sans-serif;padding:20px;line-height:1.9">' +
     '<h2 style="font-size:20px">ウェビナー申込 自動返信の送信</h2><p>実行アカウント（送信元）: <b>' + me + '</b>' + (me !== 'voice@k-create.co.jp' ? '<br><span style="color:#b42318">※ voice@k-create.co.jp で開いてください。このまま開始するとこのアカウントから送られます</span>' : '') + '</p>' +
-    '<p>状態: <b>' + (on ? '送信中（1分ごと）' : '停止中') + '</b>　今日あと ' + left + ' 通送れます</p>' + (msg ? '<p style="color:#067647"><b>' + msg + '</b></p>' : '') +
+    '<p>状態: <b>' + (on ? '送信中（5分ごと）' : '停止中') + '</b>　今日あと ' + left + ' 通送れます</p>' + (msg ? '<p style="color:#067647"><b>' + msg + '</b></p>' : '') +
     '<p><a href="' + url + '?a=start" target="_top">開始する</a>　｜　<a href="' + url + '?a=stop" target="_top">停止する</a></p></div>').setTitle('自動返信の送信');
 }
-function startMail() { stopMail(); ScriptApp.newTrigger('sendQueued').timeBased().everyMinutes(1).create(); sendQueued(); }
+function startMail() { stopMail(); ScriptApp.newTrigger('sendQueued').timeBased().everyMinutes(5).create(); sendQueued(); }
 function stopMail() { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sendQueued') ScriptApp.deleteTrigger(t); }); }
 
 function sendQueued() {

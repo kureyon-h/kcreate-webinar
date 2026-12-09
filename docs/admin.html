@@ -130,7 +130,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   <section id="t-mail" hidden>
     <div class="card">
       <h2 style="margin-top:0;font-size:17px">申込があったときの自動返信</h2>
-      <p class="meta">申込を受けると、1分以内に <b>voice@k-create.co.jp</b> から申込者へ送られます（voice@ のアカウントで送信の仕組みを「開始」してある必要があります）。</p>
+      <p class="meta">申込を受けると、5分以内に <b>voice@k-create.co.jp</b> から申込者へ送られます（voice@ のアカウントで送信の仕組みを「開始」してある必要があります）。</p>
       <label class="switch"><input type="checkbox" id="sOn" style="width:22px;height:22px"> 自動返信を送る</label>
       <label class="fld" style="margin-top:10px"><span>差出人名</span><input type="text" id="sFrom"></label>
       <label class="fld"><span>件名</span><input type="text" id="sSubject"></label>
@@ -147,7 +147,7 @@ td .sw{display:flex;gap:6px;align-items:center}
       </div>
     </div>
     <div class="card"><h2 style="margin-top:0;font-size:17px">送信の記録（新しい順・100件）</h2><div style="overflow:auto"><table class="mlog"><thead><tr><th>受付</th><th>宛先</th><th>件名</th><th>種類</th><th>状態</th><th>送信</th></tr></thead><tbody id="mlog"></tbody></table></div>
-      <p class="meta">「順番待ち」が数分たっても「送信済み」にならないときは、voice@ の送信の仕組みが止まっています（平山まで）。</p></div>
+      <p class="meta">「順番待ち」が10分たっても「送信済み」にならないときは、voice@ の送信の仕組みが止まっています（平山まで）。</p></div>
   </section>
   <section id="t-urls" hidden>
     <div class="card">
@@ -277,7 +277,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   });
   $('dBody').addEventListener('click', function (e) {
     var rs = e.target.closest('[data-resend]');
-    if (rs) { if (!confirm('この申込者に自動返信メールを送りますか？')) return; rs.disabled = true; WBN.api('/api/admin/mail/resend', { app_id: rs.dataset.resend }, key).then(function () { toast('送信の順番待ちに入れました（1分以内に送られます）'); load(true); $('dlg').close(); }, function (er) { rs.disabled = false; toast(er.message, true); }); return; }
+    if (rs) { if (!confirm('この申込者に自動返信メールを送りますか？')) return; rs.disabled = true; WBN.api('/api/admin/mail/resend', { app_id: rs.dataset.resend }, key).then(function () { toast('送信の順番待ちに入れました（5分以内に送られます）'); load(true); $('dlg').close(); }, function (er) { rs.disabled = false; toast(er.message, true); }); return; }
     var b = e.target.closest('[data-del]'); if (!b) return;
     if (!confirm('削除しますか？（一覧から消えます。間違えたときは平山まで）')) return;
     WBN.api('/api/admin/delete', { table: b.dataset.del, id: b.dataset.id }, key).then(function () { $('dlg').close(); toast('削除しました'); load(true); }, function (er) { toast(er.message, true); });
@@ -330,7 +330,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   $('sSave').onclick = function () { WBN.api('/api/admin/settings', curSettings(), key).then(function () { toast('自動返信の設定を保存しました'); loadSettings(); }, function (e) { toast(e.message, true); }); };
   $('sOn').onchange = function () { $('sSave').click(); };
   function testSend(none) { var to = $('sTestTo').value.trim(); if (!to) { toast('テスト送信の宛先を入れてください', true); $('sTestTo').focus(); return; } localStorage.setItem('wbn-test-to', to);
-    var b = curSettings(); b.to = to; b.none = !!none; WBN.api('/api/admin/mail/test', b, key).then(function () { toast('テスト送信を順番待ちに入れました（1分以内に届きます）'); loadSettings(); }, function (e) { toast(e.message, true); }); }
+    var b = curSettings(); b.to = to; b.none = !!none; WBN.api('/api/admin/mail/test', b, key).then(function () { toast('テスト送信を順番待ちに入れました（5分以内に届きます）'); loadSettings(); }, function (e) { toast(e.message, true); }); }
   $('sTest').onclick = function () { testSend(false); }; $('sTestNone').onclick = function () { testSend(true); };
   setInterval(function () { if (!$('dlg').open && document.visibilityState === 'visible' && document.activeElement.tagName !== 'INPUT') load(true); }, 120000); // 2分ごとに新しい申込を取り込む
   load(true);

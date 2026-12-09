@@ -65,6 +65,18 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 .urlrow{display:flex;gap:8px;align-items:center;margin:6px 0 16px}
 .urlrow input{flex:1}
 #gate{max-width:560px;margin:80px auto;text-align:center}
+.me{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
+.me input{min-height:40px;padding:4px 10px;width:130px;font-size:15px}
+td .sw{display:flex;gap:6px;align-items:center}
+.take{min-height:36px;padding:4px 10px;font-size:13px;white-space:nowrap}
+.set-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.set-grid{grid-template-columns:1fr}}
+.set-grid textarea{min-height:260px;font-size:15px;line-height:1.6}
+.ph{display:inline-block;background:#eef2f8;border-radius:6px;padding:0 8px;margin:2px;font-size:13px;font-family:monospace;cursor:pointer;border:0;min-height:28px}
+.mlog{width:100%;min-width:0}
+.mlog td,.mlog th{font-size:13px}
+.st-sent{color:var(--c-ok);font-weight:700} .st-error{color:var(--c-danger);font-weight:700} .st-queued{color:var(--c-warn);font-weight:700}
+.switch{display:flex;gap:10px;align-items:center;font-weight:700}
 </style>
 </head>
 <body>
@@ -75,8 +87,10 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="list" aria-selected="true">一覧</button>
     <button role="tab" data-tab="sess" aria-selected="false">開催回</button>
+    <button role="tab" data-tab="mail" aria-selected="false">自動返信</button>
     <button role="tab" data-tab="urls" aria-selected="false">フォームのURL</button>
   </nav>
+  <label class="me">あなたの名前<input id="myName" placeholder="例）平山" aria-label="あなたの名前（営業担当に入る名前）"></label>
   <button class="btn btn-ghost" id="reload" type="button">再読み込み</button>
   <button class="btn btn-ghost" id="csv" type="button">CSV（Excel）</button>
 </div></header>
@@ -113,6 +127,28 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     </div>
     <div class="sess" id="sessList"></div>
   </section>
+  <section id="t-mail" hidden>
+    <div class="card">
+      <h2 style="margin-top:0;font-size:17px">申込があったときの自動返信</h2>
+      <p class="meta">申込を受けると、1分以内に <b>voice@k-create.co.jp</b> から申込者へ送られます（voice@ のアカウントで送信の仕組みを「開始」してある必要があります）。</p>
+      <label class="switch"><input type="checkbox" id="sOn" style="width:22px;height:22px"> 自動返信を送る</label>
+      <label class="fld" style="margin-top:10px"><span>差出人名</span><input type="text" id="sFrom"></label>
+      <label class="fld"><span>件名</span><input type="text" id="sSubject"></label>
+      <p class="meta" style="margin:6px 0">差し込み（押すと今の入力欄のカーソル位置に入ります）: <button type="button" class="ph">{会社名}</button><button type="button" class="ph">{氏名}</button><button type="button" class="ph">{日程}</button><button type="button" class="ph">{メールアドレス}</button><button type="button" class="ph">{業種}</button><button type="button" class="ph">{お役職}</button></p>
+      <div class="set-grid">
+        <label class="fld"><span>本文（日程を選んだ人）</span><textarea id="sBody"></textarea></label>
+        <label class="fld"><span>本文（「日程が合わない」を選んだ人）</span><textarea id="sBodyNone"></textarea></label>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:8px">
+        <button class="btn btn-primary" id="sSave" type="button">設定を保存</button>
+        <label class="fld" style="margin:0"><span>テスト送信の宛先（見本の内容で送ります）</span><input type="email" id="sTestTo" placeholder="自分のメールアドレス" style="width:280px"></label>
+        <button class="btn btn-ghost" id="sTest" type="button">テスト送信</button>
+        <button class="btn btn-ghost" id="sTestNone" type="button">テスト送信（日程が合わない版）</button>
+      </div>
+    </div>
+    <div class="card"><h2 style="margin-top:0;font-size:17px">送信の記録（新しい順・100件）</h2><div style="overflow:auto"><table class="mlog"><thead><tr><th>受付</th><th>宛先</th><th>件名</th><th>種類</th><th>状態</th><th>送信</th></tr></thead><tbody id="mlog"></tbody></table></div>
+      <p class="meta">「順番待ち」が数分たっても「送信済み」にならないときは、voice@ の送信の仕組みが止まっています（平山まで）。</p></div>
+  </section>
   <section id="t-urls" hidden>
     <div class="card">
       <h2 style="margin-top:0;font-size:17px">お客様に案内するURL</h2>
@@ -126,6 +162,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 </main>
 </div>
 <dialog id="dlg"><div class="dlg-h"><h2 id="dTitle"></h2><button class="btn btn-ghost" id="dClose" type="button">閉じる</button></div><div class="dlg-b" id="dBody"></div></dialog>
+<datalist id="salesList"></datalist>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js" defer></script>
 <script src="assets/common.js"></script>
@@ -135,6 +172,8 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   var $ = function (id) { return document.getElementById(id); }, esc = WBN.esc;
   var key = (location.hash.match(/k=([A-Za-z0-9_-]{20,})/) || [])[1] || localStorage.getItem('wbn-admin-key') || '';
   var D = null, rows = [], view = [];
+  $('myName').value = localStorage.getItem('wbn-my-name') || '';
+  $('myName').addEventListener('change', function () { localStorage.setItem('wbn-my-name', this.value.trim()); toast('名前を覚えました（このパソコン・スマホだけ）'); });
   var HOT = WBN.NEXT_STEP.slice(0, 4);
   function toast(m, err) { var t = $('toast'); t.textContent = m; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(t._t); t._t = setTimeout(function () { t.className = 'toast'; }, err ? 4500 : 1800); }
   function fmt(iso) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return iso; var p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '/' + p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
@@ -151,6 +190,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     keep('fSess', '<option value="">すべての回</option>' + D.sessions.slice().reverse().map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.label) + (s.status === 'open' ? '（受付中）' : '') + '</option>'; }).join('') + '<option value="none">' + esc('参加希望だが日程が合わない') + '</option><option value="only">申込なし（アンケートのみ）</option>');
     keep('fRef', '<option value="">すべて</option>' + WBN.REFERRERS.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '<option value="-">（アンケート未回答）</option>');
     var ss = {}; rows.forEach(function (r) { var v = salesOf(r); if (v) ss[v] = 1; });
+    $('salesList').innerHTML = Object.keys(ss).sort().map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
     keep('fSales', '<option value="">すべて</option><option value="-">（未記入）</option>' + Object.keys(ss).sort().map(function (v) { return '<option>' + esc(v) + '</option>'; }).join(''));
   }
   function salesOf(r) { return (r.app ? r.app.sales : '') || (r.sv ? r.sv.sales : '') || ''; }
@@ -180,7 +220,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
         '<td>' + (s ? '<span class="pill p-sv">回答' + (r.surveys.length > 1 ? ' ' + r.surveys.length + '件' : '') + '</span>' : '<span class="meta">未回答</span>') + '</td>' +
         '<td>' + esc(s ? s.referrer : '') + '</td><td>' + esc(s ? s.satisfaction : '') + '</td>' +
         '<td class="wrap2">' + (s ? (hot ? '<span class="pill p-hot">' + esc(s.next_step) + '</span>' : esc(s.next_step)) : '') + '</td>' +
-        '<td><input class="sales" data-i="' + i + '" value="' + esc(salesOf(r)) + '" aria-label="営業担当"></td></tr>';
+        '<td><div class="sw"><input class="sales" list="salesList" data-i="' + i + '" value="' + esc(salesOf(r)) + '" aria-label="営業担当">' + (salesOf(r) ? '' : '<button type="button" class="btn btn-ghost take" data-take="' + i + '">担当する</button>') + '</div></td></tr>';
     }).join('');
     $('empty').hidden = view.length > 0;
   }
@@ -193,10 +233,15 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   }
   ['fSess', 'fRef', 'fNext', 'fSv', 'fSales'].forEach(function (id) { $(id).addEventListener('change', render); });
   $('fQ').addEventListener('input', function () { clearTimeout(this._t); this._t = setTimeout(render, 150); });
-  $('tb').addEventListener('click', function (e) { if (e.target.classList.contains('sales')) return; var tr = e.target.closest('tr'); if (tr) openRow(view[+tr.dataset.i]); });
+  $('tb').addEventListener('click', function (e) {
+    var tk = e.target.closest('[data-take]');
+    if (tk) { var me = $('myName').value.trim(); if (!me) { toast('先に上の「あなたの名前」を入れてください', true); $('myName').focus(); return; }
+      var rr = view[+tk.dataset.take], tt = rr.app ? ['applications', rr.app.id] : ['surveys', rr.sv.id]; tk.disabled = true;
+      save(tt[0], tt[1], 'sales', me).then(function () { fillFilters(); render(); }, function () { tk.disabled = false; }); return; }
+    if (e.target.closest('.sw')) return; var tr = e.target.closest('tr'); if (tr) openRow(view[+tr.dataset.i]); });
   $('tb').addEventListener('change', function (e) {
     if (!e.target.classList.contains('sales')) return; var r = view[+e.target.dataset.i], v = e.target.value.trim();
-    var t = r.app ? ['applications', r.app.id] : ['surveys', r.sv.id]; save(t[0], t[1], 'sales', v).then(function () { fillFilters(); });
+    var t = r.app ? ['applications', r.app.id] : ['surveys', r.sv.id]; save(t[0], t[1], 'sales', v).then(function () { fillFilters(); render(); });
   });
   // ---- 詳細（すべての項目を直せる） ----
   var AF = [['session_id', '開催回', 'sess'], ['email', 'メールアドレス'], ['company', '貴社名'], ['industry', '業種', WBN.INDUSTRIES], ['employees', '従業員数', WBN.EMPLOYEES], ['name', 'ご参加者名'], ['title', 'お役職'], ['phone', 'お電話番号'], ['wish', '知りたいこと・お困りごと', 'ta'], ['sales', '営業担当'], ['memo', 'メモ（申込）', 'ta']];
@@ -213,7 +258,9 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   function openRow(r) {
     cur = r; var a = r.app, html = '';
     $('dTitle').textContent = ((a && a.company) || (r.sv && r.sv.company) || '') + '　' + ((a && a.name) || (r.sv && r.sv.name) || '');
-    html += '<div class="box a"><h3>申込</h3>' + (a ? '<p class="meta">申込日時 ' + esc(fmt(a.created_at)) + (a.source === 'import' ? '（Googleフォームから移行）' : '') + '</p>' + AF.map(function (f) { return input('applications', a, f); }).join('') + '<button class="btn btn-danger" type="button" data-del="applications" data-id="' + esc(a.id) + '">この申込を削除</button>' : '<p class="meta">このアンケートに紐づく申込は見つかりませんでした（メールアドレス・会社名＋氏名が一致する申込がない）。右の「紐づけ先の申込」で手で選べます。</p>') + '</div>';
+    var ms = a ? (D.mails || []).filter(function (x) { return x.app_id === a.id; }) : [], ml = ms[ms.length - 1];
+    var mailInfo = a ? '<p class="meta">自動返信: ' + (ml ? '<b class="st-' + ml.status + '">' + ({ sent: '送信済み ' + esc(fmt(ml.sent_at)), queued: '順番待ち', error: '送信できませんでした（' + esc(ml.error) + '）' }[ml.status] || esc(ml.status)) + '</b>' : (a.source === 'import' ? 'なし（Googleフォームのころの申込）' : 'なし')) + '　<button type="button" class="btn btn-ghost take" data-resend="' + esc(a.id) + '">' + (ml ? 'もう一度送る' : '自動返信を送る') + '</button></p>' : '';
+    html += '<div class="box a"><h3>申込</h3>' + (a ? '<p class="meta">申込日時 ' + esc(fmt(a.created_at)) + (a.source === 'import' ? '（Googleフォームから移行）' : '') + '</p>' + mailInfo + AF.map(function (f) { return input('applications', a, f); }).join('') + '<button class="btn btn-danger" type="button" data-del="applications" data-id="' + esc(a.id) + '">この申込を削除</button>' : '<p class="meta">このアンケートに紐づく申込は見つかりませんでした（メールアドレス・会社名＋氏名が一致する申込がない）。右の「紐づけ先の申込」で手で選べます。</p>') + '</div>';
     html += '<div class="box s"><h3>アンケート' + (r.surveys.length > 1 ? '（' + r.surveys.length + '件・新しい順）' : '') + '</h3>' + (r.surveys.length ? r.surveys.map(function (s) {
       return '<p class="meta">回答日時 ' + esc(fmt(s.created_at)) + (r.how && a ? '・紐づけ: ' + esc(r.how) : '') + (s.source === 'import' ? '（Googleフォームから移行）' : '') + '</p>' + SF.map(function (f) { return input('surveys', s, f); }).join('') +
         '<label class="fld"><span>紐づけ先の申込</span><select data-link="' + esc(s.id) + '"><option value="">自動（メール → 会社名＋氏名）</option><option value="none"' + (s.app_id === 'none' ? ' selected' : '') + '>紐づけない</option>' +
@@ -229,6 +276,8 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     save(el.dataset.t, el.dataset.id, el.dataset.f, el.value.trim()).then(function () { rows = WBNLink.build(D.applications, D.surveys); fillFilters(); render(); }, function () {});
   });
   $('dBody').addEventListener('click', function (e) {
+    var rs = e.target.closest('[data-resend]');
+    if (rs) { if (!confirm('この申込者に自動返信メールを送りますか？')) return; rs.disabled = true; WBN.api('/api/admin/mail/resend', { app_id: rs.dataset.resend }, key).then(function () { toast('送信の順番待ちに入れました（1分以内に送られます）'); load(true); $('dlg').close(); }, function (er) { rs.disabled = false; toast(er.message, true); }); return; }
     var b = e.target.closest('[data-del]'); if (!b) return;
     if (!confirm('削除しますか？（一覧から消えます。間違えたときは平山まで）')) return;
     WBN.api('/api/admin/delete', { table: b.dataset.del, id: b.dataset.id }, key).then(function () { $('dlg').close(); toast('削除しました'); load(true); }, function (er) { toast(er.message, true); });
@@ -256,7 +305,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   });
   function sessDefault(s) { var W = '日月火水木金土', m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.date || ''); if (!m) return ''; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return m[1] + '年' + (+m[2]) + '月' + (+m[3]) + '日(' + W[d.getUTCDay()] + ') ' + (s.start || '') + (s.end ? '〜' + s.end : (s.start ? '〜' : '')); }
   // ---- タブ・URL・CSV ----
-  [].forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { [].forEach.call(document.querySelectorAll('.tabs button'), function (x) { x.setAttribute('aria-selected', x === b); }); ['list', 'sess', 'urls'].forEach(function (t) { $('t-' + t).hidden = t !== b.dataset.tab; }); }; });
+  [].forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { [].forEach.call(document.querySelectorAll('.tabs button'), function (x) { x.setAttribute('aria-selected', x === b); }); ['list', 'sess', 'mail', 'urls'].forEach(function (t) { $('t-' + t).hidden = t !== b.dataset.tab; }); if (b.dataset.tab === 'mail') loadSettings(); }; });
   function urls() { var base = location.href.replace(/[#?].*$/, '').replace(/admin\.html$/, ''); $('uApply').value = base; $('uSurvey').value = base + 'survey.html'; $('uAdmin').value = base + 'admin.html#k=' + key; }
   document.addEventListener('click', function (e) { var c = e.target.dataset && e.target.dataset.copy; if (!c) return; var el = $(c); el.select(); (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).then(function () { toast('コピーしました'); }, function () { document.execCommand('copy'); toast('コピーしました'); }); });
   $('reload').onclick = function () { load(); };
@@ -266,6 +315,23 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     var csv = '﻿' + L.map(function (row) { return row.map(function (v) { v = v == null ? '' : String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'ウェビナー申込_アンケート_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
   };
+  // ---- 自動返信の設定 ----
+  var lastField = null;
+  ['sSubject', 'sBody', 'sBodyNone'].forEach(function (id) { $(id).addEventListener('focus', function () { lastField = this; }); });
+  [].forEach.call(document.querySelectorAll('.ph'), function (b) { b.onclick = function () { var f = lastField || $('sBody'), p = f.selectionStart || f.value.length; f.value = f.value.slice(0, p) + b.textContent + f.value.slice(f.selectionEnd || p); f.focus(); f.selectionStart = f.selectionEnd = p + b.textContent.length; }; });
+  function loadSettings() {
+    return WBN.api('/api/admin/settings', null, key).then(function (r) {
+      var st = r.settings; $('sOn').checked = st.autoreply !== 'off'; $('sFrom').value = st.from_name; $('sSubject').value = st.subject; $('sBody').value = st.body; $('sBodyNone').value = st.body_none;
+      if (!$('sTestTo').value) $('sTestTo').value = localStorage.getItem('wbn-test-to') || '';
+      $('mlog').innerHTML = r.mails.map(function (m) { return '<tr><td>' + esc(fmt(m.created_at)) + '</td><td>' + esc(m.to_addr) + '</td><td>' + esc(m.subject) + '</td><td>' + ({ auto: '自動', test: 'テスト', resend: '再送' }[m.kind] || esc(m.kind)) + '</td><td class="st-' + esc(m.status) + '">' + ({ sent: '送信済み', queued: '順番待ち', error: 'エラー ' + esc(m.error) }[m.status] || esc(m.status)) + '</td><td>' + esc(fmt(m.sent_at)) + '</td></tr>'; }).join('') || '<tr><td colspan="6" class="meta">まだありません</td></tr>';
+    }, function (e) { toast(e.message, true); });
+  }
+  function curSettings() { return { autoreply: $('sOn').checked ? 'on' : 'off', from_name: $('sFrom').value, subject: $('sSubject').value, body: $('sBody').value, body_none: $('sBodyNone').value }; }
+  $('sSave').onclick = function () { WBN.api('/api/admin/settings', curSettings(), key).then(function () { toast('自動返信の設定を保存しました'); loadSettings(); }, function (e) { toast(e.message, true); }); };
+  $('sOn').onchange = function () { $('sSave').click(); };
+  function testSend(none) { var to = $('sTestTo').value.trim(); if (!to) { toast('テスト送信の宛先を入れてください', true); $('sTestTo').focus(); return; } localStorage.setItem('wbn-test-to', to);
+    var b = curSettings(); b.to = to; b.none = !!none; WBN.api('/api/admin/mail/test', b, key).then(function () { toast('テスト送信を順番待ちに入れました（1分以内に届きます）'); loadSettings(); }, function (e) { toast(e.message, true); }); }
+  $('sTest').onclick = function () { testSend(false); }; $('sTestNone').onclick = function () { testSend(true); };
   setInterval(function () { if (!$('dlg').open && document.visibilityState === 'visible' && document.activeElement.tagName !== 'INPUT') load(true); }, 120000); // 2分ごとに新しい申込を取り込む
   load(true);
 })();

@@ -4,7 +4,7 @@ import worker from '../worker/src/index.js'; import { makeDB } from './d1shim.mj
 const dir = path.dirname(fileURLToPath(import.meta.url)), docs = path.join(dir, '../docs'), port = Number(process.argv[2] || 8797);
 fs.mkdirSync(path.join(dir, 'out'), { recursive: true });
 const dbFile = process.env.DBFILE || path.join(dir, 'out', 'local.db');
-const env = { DB: makeDB(dbFile, path.join(dir, '../worker/schema.sql')), ADMIN_KEY: 'testkey_' + 'x'.repeat(32), ALLOWED_ORIGINS: 'http://localhost:' + port + ',http://127.0.0.1:' + port };
+const env = { MAIL_KEY: 'mailkey_' + 'y'.repeat(30), DB: makeDB(dbFile, path.join(dir, '../worker/schema.sql')), ADMIN_KEY: 'testkey_' + 'x'.repeat(32), ALLOWED_ORIGINS: 'http://localhost:' + port + ',http://127.0.0.1:' + port };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost:' + port);

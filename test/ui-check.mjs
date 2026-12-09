@@ -49,6 +49,18 @@ await p.selectOption('#fSales', '平山'); check((await p.$$('#tb tr')).length =
 await p.selectOption('#fSales', ''); await p.selectOption('#fNext', 'hot'); check((await p.$$('#tb tr')).length === 1, '相談・BC希望で絞り込める');
 await p.selectOption('#fNext', ''); await p.fill('#fQ', 'サトウ'); await p.waitForTimeout(300); check((await p.$$('#tb tr')).length === 1, '検索できる'); await p.fill('#fQ', ''); await p.waitForTimeout(300);
 await p.screenshot({ path: path.join(shots, 'admin-list.png') });
+// 「担当する」: 名前を覚えて1クリックで入る
+await p.click("#tb tr:has-text(\"サトウ\") .take"); await p.waitForTimeout(300); const tc = await p.evaluate(() => [document.getElementById("toast").className, document.getElementById("toast").textContent, document.activeElement.id]); check(/err/.test(tc[0]) && tc[2] === "myName", "名前が未入力なら案内が出る " + tc.join(" / "));
+await p.fill("#myName", "津田"); await p.press("#myName", "Tab"); await p.click("#tb tr:has-text(\"サトウ\") .take"); await p.waitForTimeout(700);
+check(await p.inputValue("#tb tr:has-text(\"サトウ\") input.sales") === "津田" && !(await p.$("#tb tr:has-text(\"サトウ\") .take")), "「担当する」で自分の名前が入る");
+// 自動返信の設定
+await p.click(".tabs button[data-tab=mail]"); await p.waitForFunction(() => document.getElementById("sSubject").value);
+const log = await p.textContent("#mlog"); check((log.match(/順番待ち/g) || []).length === 2 && log.includes("yamada@example.co.jp"), "申込2件の自動返信が順番待ちに入っている");
+await p.fill("#sSubject", "【受付】{会社名} 様"); await p.click("#sSave"); await p.waitForTimeout(600);
+await p.fill("#sTestTo", "me@k-create.co.jp"); await p.click("#sTest"); await p.waitForTimeout(800);
+check((await p.textContent("#mlog")).includes("【受付】株式会社サンプル 様"), "設定を変えてテスト送信できる");
+await p.screenshot({ path: path.join(shots, "admin-mail.png"), fullPage: true });
+await p.click(".tabs button[data-tab=list]");
 // 詳細: アンケートのみの行を佐藤さんの申込に手で紐づけ
 await p.click('#tb tr:has-text("中広さん紹介") td >> nth=2'); await p.waitForSelector('#dlg[open]');
 await p.screenshot({ path: path.join(shots, 'admin-detail.png') });

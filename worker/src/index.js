@@ -22,13 +22,70 @@ function uid() { return crypto.randomUUID().replace(/-/g, '').slice(0, 20); }
 
 function cors(req, env) {
   var o = req.headers.get('Origin') || '', ok = String(env.ALLOWED_ORIGINS || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-  var h = { 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Key', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
+  var h = { 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Key,X-Mail-Key', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
   if (ok.indexOf(o) >= 0) h['Access-Control-Allow-Origin'] = o;
   return h;
 }
 function json(data, status, h) { return new Response(JSON.stringify(data), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, h || {}) }); }
 function safeEq(a, b) { a = String(a || ''); b = String(b || ''); if (!a || !b || a.length !== b.length) return false; var r = 0; for (var i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
 class Bad extends Error {}
+
+// ---- 自動返信（設定は settings、送るメールは mails に積む。voice@ の Google スクリプトが X-Mail-Key で取りに来て送る） ----
+export const DEFAULTS = {
+  autoreply: "on",
+  from_name: "中小企業AI活用 無料ウェビナー 事務局",
+  subject: "【お申し込み受付】中小企業AI活用 無料ウェビナー",
+  body: "{会社名}\n{氏名} 様\n\nこのたびは「中小企業AI活用 無料ウェビナー」にお申し込みいただき、誠にありがとうございます。\n以下の内容でお申し込みを受け付けました。\n\n■ご参加日程：{日程}\n■貴社名：{会社名}\n■ご参加者名：{氏名}\n\n当日の参加URLは、開催日が近づきましたらこのメールアドレスへご案内いたします。\nご不明な点がございましたら、このメールにご返信ください。\n\n――――――――――――――――\n中小企業AI活用 無料ウェビナー 事務局\n――――――――――――――――",
+  body_none: "{会社名}\n{氏名} 様\n\nこのたびは「中小企業AI活用 無料ウェビナー」にご関心をお寄せいただき、誠にありがとうございます。\n今回は日程が合わないとのこと、承知いたしました。\n次回の日程が決まりましたら、このメールアドレスへご案内いたします。\n\n――――――――――――――――\n中小企業AI活用 無料ウェビナー 事務局\n――――――――――――――――"
+};
+export const SETTING_KEYS = Object.keys(DEFAULTS);
+export async function getSettings(env) {
+  var r = await env.DB.prepare("SELECT key,value FROM settings").all(), o = Object.assign({}, DEFAULTS);
+  (r.results || []).forEach(function (x) { if (SETTING_KEYS.indexOf(x.key) >= 0) o[x.key] = x.value; });
+  return o;
+}
+export function fillTemplate(t, a) {
+  var m = { "会社名": a.company, "氏名": a.name, "日程": a.session_label, "メールアドレス": a.email, "業種": a.industry, "お役職": a.title };
+  return String(t || "").replace(/\{(会社名|氏名|日程|メールアドレス|業種|お役職)\}/g, function (_, k) { return m[k] || ""; });
+}
+async function queueMail(env, a, st, kind) {
+  var id = uid();
+  await env.DB.prepare("INSERT INTO mails (id,app_id,to_addr,subject,body,from_name,kind,status,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(id, a.id || "", a.email, fillTemplate(st.subject, a), fillTemplate(a.session_id === NONE ? st.body_none : st.body, a), st.from_name, kind || "auto", "queued", nowIso()).run();
+  return id;
+}
+export async function saveSettings(env, b) {
+  for (var i = 0; i < SETTING_KEYS.length; i++) { var k = SETTING_KEYS[i]; if (b[k] == null) continue;
+    var v = k === "autoreply" ? (b[k] === "off" ? "off" : "on") : clean(b[k], k.indexOf("body") === 0 ? 5000 : 200);
+    await env.DB.prepare("INSERT INTO settings (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(k, v, nowIso()).run(); }
+  return { ok: true, settings: await getSettings(env) };
+}
+export async function adminSettings(env) {
+  var m = await env.DB.prepare("SELECT id,app_id,to_addr,subject,kind,status,error,created_at,sent_at FROM mails ORDER BY created_at DESC LIMIT 100").all();
+  return { settings: await getSettings(env), mails: m.results || [] };
+}
+// テスト送信（見本の内容で好きなアドレスへ）・再送（その申込の内容で）
+export async function mailTest(env, b) {
+  var to = normEmail(b.to); if (!EMAIL_RE.test(to)) throw new Bad("送り先のメールアドレスを確認してください");
+  var st = await getSettings(env); ["subject", "body", "body_none", "from_name"].forEach(function (k) { if (b[k] != null) st[k] = clean(b[k], 5000); });
+  var a = { email: to, company: "株式会社サンプル", name: "見本 太郎", session_label: "2026年12月24日(木) 17:00〜18:00", session_id: b.none ? NONE : "x" };
+  return { ok: true, id: await queueMail(env, a, st, "test") };
+}
+export async function mailResend(env, b) {
+  var a = await env.DB.prepare("SELECT * FROM applications WHERE id=? AND deleted=0").bind(clean(b.app_id, 40)).first(); if (!a) throw new Bad("この申込は見つかりません");
+  if (!EMAIL_RE.test(a.email)) throw new Bad("この申込のメールアドレスが正しくありません");
+  return { ok: true, id: await queueMail(env, a, await getSettings(env), "resend") };
+}
+export async function mailQueue(env) {
+  var r = await env.DB.prepare("SELECT id,to_addr,subject,body,from_name FROM mails WHERE status='queued' ORDER BY created_at LIMIT 30").all();
+  return { mails: r.results || [] };
+}
+export async function mailDone(env, b) {
+  var list = Array.isArray(b.results) ? b.results.slice(0, 50) : [];
+  for (var i = 0; i < list.length; i++) { var x = list[i];
+    await env.DB.prepare("UPDATE mails SET status=?,error=?,sent_at=? WHERE id=?").bind(x.ok ? "sent" : "error", clean(x.error, 300), nowIso(), clean(x.id, 40)).run(); }
+  return { ok: true, n: list.length };
+}
 
 async function openSessions(env) {
   var r = await env.DB.prepare("SELECT id,date,start,end,label,status FROM sessions WHERE status='open' AND deleted=0 ORDER BY date,start").all();
@@ -52,7 +109,9 @@ export async function apply(env, b) {
   var id = uid();
   await env.DB.prepare('INSERT INTO applications (id,created_at,session_id,session_label,email,company,industry,employees,name,title,phone,wish,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .bind(id, nowIso(), sid, label, email, f.company, clean(b.industry, 60), clean(b.employees, 40), f.name, clean(b.title, 100), clean(b.phone, 40), clean(b.wish, MAX.wish), 'form').run();
-  return { ok: true, id: id, session: label };
+  var st = await getSettings(env), mailed = false;
+  if (st.autoreply !== 'off') { try { await queueMail(env, { id: id, email: email, company: f.company, name: f.name, session_label: label, session_id: sid, industry: clean(b.industry, 60), title: clean(b.title, 100) }, st); mailed = true; } catch (e) { console.error('queueMail', e); } }
+  return { ok: true, id: id, session: label, mailed: mailed };
 }
 
 export async function survey(env, b) {
@@ -75,7 +134,8 @@ export async function adminData(env) {
   var s = await env.DB.prepare('SELECT * FROM sessions WHERE deleted=0 ORDER BY date,start').all();
   var a = await env.DB.prepare('SELECT * FROM applications WHERE deleted=0 ORDER BY created_at').all();
   var v = await env.DB.prepare('SELECT * FROM surveys WHERE deleted=0 ORDER BY created_at').all();
-  return { sessions: (s.results || []).map(function (x) { x.label = sessionLabel(x); return x; }), applications: a.results || [], surveys: v.results || [], at: nowIso() };
+  var ml = await env.DB.prepare('SELECT id,app_id,status,error,kind,created_at,sent_at FROM mails WHERE length(app_id)>0 ORDER BY created_at').all();
+  return { sessions: (s.results || []).map(function (x) { x.label = sessionLabel(x); return x; }), applications: a.results || [], surveys: v.results || [], mails: ml.results || [], at: nowIso() };
 }
 
 export async function saveSession(env, b) {
@@ -127,14 +187,21 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     try {
       if (req.method === 'GET' && p === '/api/sessions') return json({ sessions: await openSessions(env), noneLabel: NONE_LABEL }, 200, h);
+      if (p.indexOf('/api/mail/') === 0) { // voice@ の Google スクリプト用
+        if (!safeEq(req.headers.get('X-Mail-Key'), env.MAIL_KEY)) return json({ error: 'mail key' }, 401, h);
+        if (req.method === 'GET' && p === '/api/mail/queue') return json(await mailQueue(env), 200, h);
+        if (req.method === 'POST' && p === '/api/mail/done') return json(await mailDone(env, await req.json()), 200, h);
+        return json({ error: 'not found' }, 404, h);
+      }
       var isAdmin = p.indexOf('/api/admin/') === 0;
       if (isAdmin && !safeEq(req.headers.get('X-Admin-Key'), env.ADMIN_KEY)) return json({ error: '管理画面のリンクが正しくありません。共有されたリンクを開き直してください' }, 401, h);
       if (isAdmin && req.method === 'GET' && p === '/api/admin/data') return json(await adminData(env), 200, h);
+      if (isAdmin && req.method === 'GET' && p === '/api/admin/settings') return json(await adminSettings(env), 200, h);
       if (req.method !== 'POST') return json({ error: 'not found' }, 404, h);
       var b; try { b = await req.json(); } catch (e) { throw new Bad('送られた内容が読めません'); }
       if (!b || typeof b !== 'object') throw new Bad('送られた内容が読めません');
       if (!isAdmin) { var o = req.headers.get('Origin') || ''; if (!h['Access-Control-Allow-Origin'] && o) return json({ error: 'このページからは送れません' }, 403, h); }
-      var fn = { '/api/apply': apply, '/api/survey': survey, '/api/admin/session': saveSession, '/api/admin/update': update, '/api/admin/delete': del }[p];
+      var fn = { '/api/apply': apply, '/api/survey': survey, '/api/admin/session': saveSession, '/api/admin/update': update, '/api/admin/delete': del, '/api/admin/settings': saveSettings, '/api/admin/mail/test': mailTest, '/api/admin/mail/resend': mailResend }[p];
       if (!fn) return json({ error: 'not found' }, 404, h);
       return json(await fn(env, b), 200, h);
     } catch (e) {

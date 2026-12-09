@@ -17,3 +17,10 @@ CREATE TABLE IF NOT EXISTS surveys (
 );
 CREATE INDEX IF NOT EXISTS idx_app_email ON applications(email);
 CREATE INDEX IF NOT EXISTS idx_sv_email ON surveys(email);
+-- 2026-12-09 自動返信（voice@ の Google スクリプトが1分ごとに取りに来て送る）
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT DEFAULT '', updated_at TEXT);
+CREATE TABLE IF NOT EXISTS mails (
+  id TEXT PRIMARY KEY, app_id TEXT DEFAULT '', to_addr TEXT NOT NULL, subject TEXT DEFAULT '', body TEXT DEFAULT '', from_name TEXT DEFAULT '',
+  kind TEXT DEFAULT 'auto', status TEXT DEFAULT 'queued', error TEXT DEFAULT '', created_at TEXT, sent_at TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_mail_status ON mails(status);

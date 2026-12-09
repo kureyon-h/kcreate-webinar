@@ -3,7 +3,7 @@ import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import worker, { normEmail, sessionLabel, NONE } from '../worker/src/index.js';
 import { makeDB } from './d1shim.mjs';
 const dir = path.dirname(fileURLToPath(import.meta.url));
-const env = { DB: makeDB(':memory:', path.join(dir, '../worker/schema.sql')), ADMIN_KEY: 'k'.repeat(40), ALLOWED_ORIGINS: 'http://localhost:8797' };
+const env = { MAIL_KEY: 'm'.repeat(30), DB: makeDB(':memory:', path.join(dir, '../worker/schema.sql')), ADMIN_KEY: 'k'.repeat(40), ALLOWED_ORIGINS: 'http://localhost:8797' };
 let ok = 0, ng = 0; function check(c, m) { if (c) { ok++; console.log('OK', m); } else { ng++; console.log('NG', m); } }
 async function call(method, p, body, headers) {
   const r = await worker.fetch(new Request('http://x' + p, { method, headers: Object.assign({ 'Content-Type': 'application/json', Origin: 'http://localhost:8797' }, headers || {}), body: body ? JSON.stringify(body) : undefined }), env);
@@ -42,4 +42,22 @@ check((await call('POST', '/api/admin/delete', { table: 'applications', id: app.
 r = await call('GET', '/api/admin/data', null, A); check(r.body.applications.length === 1, '削除した行は出ない');
 await call('POST', '/api/admin/delete', { table: 'applications', id: app.id, restore: true }, A);
 r = await call('GET', '/api/admin/data', null, A); check(r.body.applications.length === 2, '戻せる');
-console.log(ok + ' OK / ' + ng + ' NG'); process.exit(ng ? 1 : 0);
+// ---- 自動返信 ----
+const M = { "X-Mail-Key": env.MAIL_KEY };
+r = await call("GET", "/api/mail/queue", null, M); const q1 = r.body.mails;
+check(q1.length === 2 && q1.some((m) => m.to_addr === "taro@example.com" && m.body.includes("山田太郎 様") && m.body.includes("2026年12月20日")), "申込のたびに自動返信が順番待ちに入る（宛名・日程が差し込まれる）");
+check(q1.some((m) => m.to_addr === "c@d.jp" && m.body.includes("次回の日程")), "日程が合わない人には別の文面");
+check((await call("GET", "/api/mail/queue")).status === 401, "鍵なしでは順番待ちを読めない");
+await call("POST", "/api/mail/done", { results: q1.map((m) => ({ id: m.id, ok: true })) }, M);
+check((await call("GET", "/api/mail/queue", null, M)).body.mails.length === 0, "送った分は順番待ちから消える");
+r = await call("POST", "/api/admin/settings", { subject: "受付 {会社名}", body: "{氏名}様 {日程}", autoreply: "on" }, A); check(r.status === 200, "設定を保存");
+r = await call("GET", "/api/admin/settings", null, A); check(r.body.settings.subject === "受付 {会社名}" && r.body.mails.length === 2 && r.body.mails.every((m) => m.status === "sent"), "設定と送信の記録を読める");
+await call("POST", "/api/apply", { session_id: sid, email: "n@e.jp", company: "N社", name: "中村" });
+r = await call("GET", "/api/mail/queue", null, M); check(r.body.mails.length === 1 && r.body.mails[0].subject === "受付 N社" && r.body.mails[0].body.startsWith("中村様 2026年12月21日"), "変えた文面で送られる");
+await call("POST", "/api/mail/done", { results: [{ id: r.body.mails[0].id, ok: false, error: "quota" }] }, M);
+r = await call("GET", "/api/admin/data", null, A); check(r.body.mails.some((m) => m.status === "error"), "失敗も記録される");
+const nk = r.body.applications.find((x) => x.email === "n@e.jp"); check((await call("POST", "/api/admin/mail/resend", { app_id: nk.id }, A)).status === 200 && (await call("GET", "/api/mail/queue", null, M)).body.mails.length === 1, "再送できる");
+check((await call("POST", "/api/admin/mail/test", { to: "me@k.jp" }, A)).status === 200, "テスト送信");
+await call("POST", "/api/admin/settings", { autoreply: "off" }, A); const before = (await call("GET", "/api/mail/queue", null, M)).body.mails.length;
+await call("POST", "/api/apply", { session_id: sid, email: "o@e.jp", company: "O社", name: "大野" }); check((await call("GET", "/api/mail/queue", null, M)).body.mails.length === before, "自動返信を止めると送らない");
+console.log(ok + " OK / " + ng + " NG"); process.exit(ng ? 1 : 0);

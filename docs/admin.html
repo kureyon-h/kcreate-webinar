@@ -28,17 +28,30 @@ body{font-size:15px}
 .count{margin-left:auto;color:var(--c-muted);font-weight:700}
 .tbl-wrap{background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);overflow:auto;max-height:calc(100vh - 290px)}
 table{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px}
+#list-tbl{table-layout:fixed;min-width:1790px}
+#list-tbl td{padding:4px 6px}
+#list-tbl .ed{width:100%;font:inherit;font-size:14px;color:var(--c-text);background:transparent;border:1px solid transparent;border-radius:6px;padding:4px 6px;min-height:34px}
+#list-tbl .ed:hover{border-color:var(--c-border);background:#fff}
+#list-tbl .ed:focus{border-color:var(--c-primary);background:#fff;outline:2px solid rgba(29,78,216,.15)}
+#list-tbl select.ed{appearance:none;-webkit-appearance:none;cursor:pointer;text-overflow:ellipsis}
+#list-tbl select.ed:hover,#list-tbl select.ed:focus{appearance:auto;-webkit-appearance:auto}
+#list-tbl textarea.ed{min-height:46px;height:46px;resize:vertical;line-height:1.45;display:block}
+#list-tbl textarea.ed:focus{height:120px}
+#list-tbl .ed.hot{color:var(--c-danger);font-weight:700}
+.ro{color:var(--c-muted);font-size:13px}
+.open{min-height:34px;padding:4px 10px;font-size:13px}
 th,td{padding:8px 10px;border-bottom:1px solid #edf0f5;text-align:left;vertical-align:middle;font-size:14px}
 th{position:sticky;top:0;background:#eef2f8;z-index:2;white-space:nowrap;font-size:13px;color:#33415c}
 th.grp-a{border-top:3px solid var(--c-primary)} th.grp-s{border-top:3px solid var(--c-accent)}
-tbody tr{cursor:pointer}
+tbody tr{cursor:default}
 tbody tr:hover td{background:#f6f9ff}
 td.wrap2{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 td.nw{white-space:nowrap}
 .pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700;white-space:nowrap}
 .p-none{background:var(--c-warn-bg);color:var(--c-warn)} .p-sv{background:#e6f4f1;color:var(--c-accent)} .p-no{background:#f1f3f7;color:#5b6577}
 .p-hot{background:#fdecea;color:var(--c-danger)}
-td input.sales{min-height:36px;padding:4px 8px;font-size:14px;width:110px}
+td input.sales{min-height:34px;padding:4px 6px;font-size:14px;width:100%;min-width:0}
+td .sw .take{flex:none}
 .empty{padding:40px;text-align:center;color:var(--c-muted)}
 /* 詳細 */
 dialog{border:0;border-radius:12px;padding:0;width:min(920px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.3)}
@@ -107,10 +120,11 @@ td .sw{display:flex;gap:6px;align-items:center}
       <label>検索<input type="search" id="fQ" placeholder="会社名・氏名・メールなど"></label>
       <span class="count" id="count"></span>
     </div>
-    <div class="tbl-wrap"><table>
+    <div class="tbl-wrap"><table id="list-tbl">
+      <colgroup><col style="width:128px"><col style="width:88px"><col style="width:170px"><col style="width:104px"><col style="width:118px"><col style="width:96px"><col style="width:70px"><col style="width:112px"><col style="width:120px"><col style="width:176px"><col style="width:220px"><col style="width:220px"><col style="width:148px"><col style="width:62px"></colgroup>
       <thead><tr>
         <th class="grp-a">開催回</th><th class="grp-a">申込日</th><th class="grp-a">会社名</th><th class="grp-a">参加者名</th><th class="grp-a">業種</th><th class="grp-a">従業員</th>
-        <th class="grp-s">アンケート</th><th class="grp-s">紹介元</th><th class="grp-s">満足度</th><th class="grp-s">今後の希望</th><th>営業担当</th>
+        <th class="grp-s">アンケート</th><th class="grp-s">紹介元</th><th class="grp-s">満足度</th><th class="grp-s">今後の希望</th><th class="grp-s">参考になった内容・詳しく知りたい内容</th><th class="grp-s">相談したい内容・課題</th><th>営業担当</th><th></th>
       </tr></thead>
       <tbody id="tb"></tbody>
     </table><div class="empty" id="empty" hidden>条件に合う行はありません</div></div>
@@ -234,17 +248,32 @@ td .sw{display:flex;gap:6px;align-items:center}
     $('stats').innerHTML = st.map(function (x) { return '<div class="stat"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>'; }).join('');
     $('count').textContent = view.length + ' 件';
     $('tb').innerHTML = view.map(function (r, i) {
-      var a = r.app || {}, s = r.sv, hot = s && HOT.indexOf(s.next_step) >= 0;
+      var a = r.app, s = r.sv, who = a || s, hot = s && HOT.indexOf(s.next_step) >= 0;
       return '<tr data-i="' + i + '">' +
-        '<td class="nw">' + (r.app ? (a.session_id === 'none' ? '<span class="pill p-no">日程合わず</span>' : esc(sessDay(r.app))) : '<span class="pill p-none">申込なし</span>') + '</td>' +
-        '<td>' + esc(fmt(a.created_at).slice(0, 10)) + '</td><td class="wrap2">' + esc(a.company || (s && s.company) || '') + '</td><td>' + esc(a.name || (s && s.name) || '') + '</td>' +
-        '<td class="wrap2">' + esc(a.industry || '') + '</td><td>' + esc(a.employees || '') + '</td>' +
+        '<td>' + (a ? sessCell(a) : '<span class="pill p-none">申込なし</span>') + '</td>' +
+        '<td class="ro">' + esc(fmt(a ? a.created_at : '').slice(0, 10)) + '</td>' +
+        '<td>' + ed(who, a ? 'applications' : 'surveys', 'company', '会社名') + '</td><td>' + ed(who, a ? 'applications' : 'surveys', 'name', '参加者名') + '</td>' +
+        '<td>' + (a ? ed(a, 'applications', 'industry', '業種', WBN.INDUSTRIES) : '') + '</td><td>' + (a ? ed(a, 'applications', 'employees', '従業員数', WBN.EMPLOYEES) : '') + '</td>' +
         '<td>' + (s ? '<span class="pill p-sv">回答' + (r.surveys.length > 1 ? ' ' + r.surveys.length + '件' : '') + '</span>' : '<span class="meta">未回答</span>') + '</td>' +
-        '<td class="nw">' + esc(s ? s.referrer : '') + '</td><td class="nw">' + esc(s ? s.satisfaction : '') + '</td>' +
-        '<td class="wrap2">' + (s ? (hot ? '<span class="pill p-hot">' + esc(s.next_step) + '</span>' : esc(s.next_step)) : '') + '</td>' +
-        '<td><div class="sw"><input class="sales" list="salesList" data-i="' + i + '" value="' + esc(salesOf(r)) + '" aria-label="営業担当">' + (salesOf(r) ? '' : '<button type="button" class="btn btn-ghost take" data-take="' + i + '">担当する</button>') + '</div></td></tr>';
+        '<td>' + (s ? ed(s, 'surveys', 'referrer', '紹介元', WBN.REFERRERS) : '') + '</td><td>' + (s ? ed(s, 'surveys', 'satisfaction', '満足度', WBN.SATISFACTION) : '') + '</td>' +
+        '<td>' + (s ? ed(s, 'surveys', 'next_step', '今後の希望', WBN.NEXT_STEP, hot ? 'hot' : '') : '') + '</td>' +
+        '<td>' + (s ? ed(s, 'surveys', 'useful', '参考になった内容', 'ta') : '') + '</td><td>' + (s ? ed(s, 'surveys', 'consult', '相談したい内容', 'ta') : '') + '</td>' +
+        '<td><div class="sw"><input class="sales" list="salesList" data-i="' + i + '" value="' + esc(salesOf(r)) + '" aria-label="営業担当">' + (salesOf(r) ? '' : '<button type="button" class="btn btn-ghost take" data-take="' + i + '">担当する</button>') + '</div></td>' +
+        '<td><button type="button" class="btn btn-ghost open" data-open="' + i + '" aria-label="詳細を開く">詳細</button></td></tr>';
     }).join('');
     $('empty').hidden = view.length > 0;
+  }
+  // 一覧の欄（その場で直せる）。opts が配列ならプルダウン、'ta' なら複数行
+  function ed(o, table, field, label, opts, cls) {
+    var v = o[field] == null ? '' : String(o[field]), at = ' class="ed' + (cls ? ' ' + cls : '') + '" data-t="' + table + '" data-id="' + esc(o.id) + '" data-f="' + field + '" aria-label="' + esc(label) + '" title="' + esc(v) + '"';
+    if (opts === 'ta') return '<textarea' + at + '>' + esc(v) + '</textarea>';
+    if (Array.isArray(opts)) return '<select' + at + '><option value=""></option>' + opts.concat(v && opts.indexOf(v) < 0 ? [v] : []).map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+    return '<input type="text"' + at + ' value="' + esc(v) + '">';
+  }
+  function sessCell(a) {
+    var v = a.session_id, known = D.sessions.some(function (x) { return x.id === v; });
+    return '<select class="ed" data-t="applications" data-id="' + esc(a.id) + '" data-f="session_id" aria-label="開催回" title="' + esc(a.session_label) + '">' + D.sessions.slice().reverse().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === v ? ' selected' : '') + '>' + esc(dayOf(x)) + '</option>'; }).join('') +
+      '<option value="none"' + (v === 'none' ? ' selected' : '') + '>日程合わず</option>' + (!known && v && v !== 'none' ? '<option selected value="' + esc(v) + '">' + esc(sessDay(a)) + '</option>' : (!v ? '<option selected value="">（日程なし）</option>' : '')) + '</select>';
   }
   function save(table, id, field, value) {
     return WBN.api('/api/admin/update', { table: table, id: id, field: field, value: value }, key).then(function () {
@@ -260,8 +289,17 @@ td .sw{display:flex;gap:6px;align-items:center}
     if (tk) { var me = $('myName').value.trim(); if (!me) { toast('先に上の「あなたの名前」を入れてください', true); $('myName').focus(); return; }
       var rr = view[+tk.dataset.take], tt = rr.app ? ['applications', rr.app.id] : ['surveys', rr.sv.id]; tk.disabled = true;
       save(tt[0], tt[1], 'sales', me).then(function () { fillFilters(); render(); }, function () { tk.disabled = false; }); return; }
-    if (e.target.closest('.sw')) return; var tr = e.target.closest('tr'); if (tr) openRow(view[+tr.dataset.i]); });
+    var op = e.target.closest('[data-open]'); if (op) openRow(view[+op.dataset.open]); });
   $('tb').addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.classList.contains('ed') && el.dataset.f) {
+      var nv = el.value.trim(); el.title = nv;
+      save(el.dataset.t, el.dataset.id, el.dataset.f, nv).then(function () {
+        rows = WBNLink.build(D.applications, D.surveys);
+        if (el.dataset.f === 'next_step') el.classList.toggle('hot', HOT.indexOf(nv) >= 0);
+        if (el.dataset.f === 'session_id' || el.dataset.f === 'company' || el.dataset.f === 'name') fillFilters();
+      }, function () {}); return;
+    }
     if (!e.target.classList.contains('sales')) return; var r = view[+e.target.dataset.i], v = e.target.value.trim();
     var t = r.app ? ['applications', r.app.id] : ['surveys', r.sv.id]; save(t[0], t[1], 'sales', v).then(function () { fillFilters(); render(); });
   });
@@ -368,7 +406,7 @@ td .sw{display:flex;gap:6px;align-items:center}
     var b = remindSettings(); b.to = to; b.from_name = $('sFrom').value; var up = D.sessions.filter(function (x) { return x.date >= todayJst(); })[0]; if (up) b.session_id = up.id;
     WBN.api('/api/admin/remind/test', b, key).then(function () { toast('リマインドのテスト送信を順番待ちに入れました（5分以内に届きます）'); loadSettings(); }, function (e) { toast(e.message, true); }); };
   $('sTest').onclick = function () { testSend(false); }; $('sTestNone').onclick = function () { testSend(true); };
-  setInterval(function () { if (!$('dlg').open && document.visibilityState === 'visible' && document.activeElement.tagName !== 'INPUT') load(true); }, 120000); // 2分ごとに新しい申込を取り込む
+  setInterval(function () { if (!$('dlg').open && document.visibilityState === 'visible' && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) load(true); }, 120000); // 2分ごとに新しい申込を取り込む
   load(true).then(function () { if (key) WBN.api('/api/admin/settings', null, key).then(function (r) { remindDefault = r.settings.remind_time || '10:00'; if (D) renderSess(); }, function () {}); });
 })();
 </script>

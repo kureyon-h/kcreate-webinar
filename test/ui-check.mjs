@@ -2,6 +2,8 @@
 import { createRequire } from 'node:module'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url), pw = require(process.env.PW), dir = path.dirname(fileURLToPath(import.meta.url));
 const B = 'http://localhost:8797/', KEY = 'testkey_' + 'x'.repeat(32), shots = path.join(dir, 'shots'); fs.mkdirSync(shots, { recursive: true });
+const rowsOf = (pg) => pg.$$eval('#tb tr', (trs) => trs.map((tr) => [...tr.cells].map((td) => { const f = td.querySelector('select,input,textarea'); return f ? (f.tagName === 'SELECT' ? ((f.selectedOptions[0] || {}).text || '') : f.value) : td.innerText; }).join(' | ')));
+const rowOf = async (pg, txt) => { const i = (await rowsOf(pg)).findIndex((t) => t.includes(txt)); if (i < 0) throw new Error('行が見つからない: ' + txt); return '#tb tr:nth-child(' + (i + 1) + ')'; };
 let ok = 0, ng = 0; const check = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); c ? ok++ : ng++; };
 const br = await pw.chromium.launch({ channel: 'chrome' }); const errs = [];
 const ctx = await br.newContext({ viewport: { width: 1360, height: 900 }, acceptDownloads: true }); const p = await ctx.newPage();
@@ -39,7 +41,7 @@ await m.fill('[name=name]', '鈴木'); await m.click('[data-q=satisfaction] .cho
 await m.click('#send'); await m.waitForSelector('#done:not([hidden])');
 // 管理: 一覧
 await p.click('#reload'); await p.click('.tabs button[data-tab=list]'); await p.waitForTimeout(500);
-const rows = await p.$$eval('#tb tr', (t) => t.map((r) => r.innerText));
+const rows = await rowsOf(p);
 const yam = rows.find((r) => r.includes('山田'));
 check(rows.length === 3, '一覧は3行（申込2＋アンケートのみ1）: ' + rows.length);
 check(yam && yam.includes('2099/12/24(木)') && !yam.includes('17:00'), '一覧の開催回は日付だけ');
@@ -47,15 +49,21 @@ check(yam && yam.includes('関西ぱど') && yam.includes('非常に満足') && 
 check(rows.some((r) => r.includes('申込なし') && r.includes('中広さん紹介')), '申込のないアンケートは「申込なし」で出る');
 check((await p.textContent('#stats')).includes('1相談・BC希望') || (await p.$$eval('.stat', (s) => s.map((x) => x.innerText))).some((t) => /1\s*相談/.test(t)), '相談・BC希望の数');
 // 営業担当を一覧で書く
-const salesIn = await p.$('#tb tr:has-text("山田") input.sales'); await salesIn.fill('平山'); await salesIn.press('Tab'); await p.waitForTimeout(600);
+const salesIn = await p.$((await rowOf(p, '山田')) + ' input.sales'); await salesIn.fill('平山'); await salesIn.press('Tab'); await p.waitForTimeout(600);
 await p.selectOption('#fSales', '平山'); check((await p.$$('#tb tr')).length === 1, '営業担当で絞り込める');
 await p.selectOption('#fSales', ''); await p.selectOption('#fNext', 'hot'); check((await p.$$('#tb tr')).length === 1, '相談・BC希望で絞り込める');
 await p.selectOption('#fNext', ''); await p.fill('#fQ', 'サトウ'); await p.waitForTimeout(300); check((await p.$$('#tb tr')).length === 1, '検索できる'); await p.fill('#fQ', ''); await p.waitForTimeout(300);
 await p.screenshot({ path: path.join(shots, 'admin-list.png') });
 // 「担当する」: 名前を覚えて1クリックで入る
-await p.click("#tb tr:has-text(\"サトウ\") .take"); await p.waitForTimeout(300); const tc = await p.evaluate(() => [document.getElementById("toast").className, document.getElementById("toast").textContent, document.activeElement.id]); check(/err/.test(tc[0]) && tc[2] === "myName", "名前が未入力なら案内が出る " + tc.join(" / "));
-await p.fill("#myName", "津田"); await p.press("#myName", "Tab"); await p.click("#tb tr:has-text(\"サトウ\") .take"); await p.waitForTimeout(700);
-check(await p.inputValue("#tb tr:has-text(\"サトウ\") input.sales") === "津田" && !(await p.$("#tb tr:has-text(\"サトウ\") .take")), "「担当する」で自分の名前が入る");
+await p.click((await rowOf(p, "サトウ")) + " .take"); await p.waitForTimeout(300); const tc = await p.evaluate(() => [document.getElementById("toast").className, document.getElementById("toast").textContent, document.activeElement.id]); check(/err/.test(tc[0]) && tc[2] === "myName", "名前が未入力なら案内が出る " + tc.join(" / "));
+await p.fill("#myName", "津田"); await p.press("#myName", "Tab"); await p.click((await rowOf(p, "サトウ")) + " .take"); await p.waitForTimeout(700);
+const sr = await rowOf(p, "サトウ"); check(await p.inputValue(sr + " input.sales") === "津田" && !(await p.$(sr + " .take")), "「担当する」で自分の名前が入る");
+// 一覧で直接直す（業種・相談内容）
+const yr = await rowOf(p, "山田"); await p.selectOption(yr + ' select[data-f=industry]', '小売'); await p.waitForTimeout(500);
+await p.fill(yr + ' textarea[data-f=consult]', '見積の自動化と議事録'); await p.press(yr + ' textarea[data-f=consult]', 'Tab'); await p.waitForTimeout(600);
+await p.click('#reload'); await p.waitForTimeout(700);
+const yr2 = await rowOf(p, "山田"); check(await p.inputValue(yr2 + ' select[data-f=industry]') === '小売' && await p.inputValue(yr2 + ' textarea[data-f=consult]') === '見積の自動化と議事録', "一覧から直接直して保存できる（業種・相談内容）");
+check((await rowsOf(p)).some((t) => t.includes('見積の自動化と議事録')), "相談したい内容が一覧に出る");
 // 自動返信の設定
 await p.click(".tabs button[data-tab=mail]"); await p.waitForFunction(() => document.getElementById("sSubject").value);
 const log = await p.textContent("#mlog"); check((log.match(/順番待ち/g) || []).length === 2 && log.includes("yamada@example.co.jp"), "申込2件の自動返信が順番待ちに入っている");
@@ -67,15 +75,15 @@ check((await p.textContent("#mlog")).includes("リマインドのテスト") && 
 await p.screenshot({ path: path.join(shots, "admin-mail.png"), fullPage: true });
 await p.click(".tabs button[data-tab=list]");
 // 詳細: アンケートのみの行を佐藤さんの申込に手で紐づけ
-await p.click('#tb tr:has-text("中広さん紹介") td >> nth=2'); await p.waitForSelector('#dlg[open]');
+await p.click((await rowOf(p, '中広さん紹介')) + ' [data-open]'); await p.waitForSelector('#dlg[open]');
 await p.screenshot({ path: path.join(shots, 'admin-detail.png') });
 const opt = await p.$eval('#dBody select[data-link] option:has-text("サトウ")', (o) => o.value); await p.selectOption('#dBody select[data-link]', opt); await p.waitForTimeout(800);
-await p.click('#dClose'); const rows2 = await p.$$eval('#tb tr', (t) => t.map((r) => r.innerText));
+await p.click('#dClose'); const rows2 = await rowsOf(p);
 check(rows2.length === 2 && rows2.some((r) => r.includes('サトウ') && r.includes('中広')), '手で紐づけ直せる');
 // 詳細で項目を直す
-await p.click('#tb tr:has-text("山田") td >> nth=2'); await p.waitForSelector('#dlg[open]');
+await p.click((await rowOf(p, '山田')) + ' [data-open]'); await p.waitForSelector('#dlg[open]');
 await p.fill('#dBody textarea[data-f=memo][data-t=applications]', '12/25に電話'); await p.click('#dTitle'); await p.waitForTimeout(600); await p.click('#dClose');
-await p.click('#reload'); await p.waitForTimeout(600); await p.click('#tb tr:has-text("山田") td >> nth=2'); await p.waitForSelector('#dlg[open]');
+await p.click('#reload'); await p.waitForTimeout(600); await p.click((await rowOf(p, '山田')) + ' [data-open]'); await p.waitForSelector('#dlg[open]');
 check(await p.inputValue('#dBody textarea[data-f=memo][data-t=applications]') === '12/25に電話', 'メモが保存される'); await p.click('#dClose');
 // CSV
 const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#csv')]); const csv = fs.readFileSync(await dl.path(), 'utf8');

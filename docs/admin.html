@@ -359,6 +359,9 @@ td .sw{display:flex;gap:6px;align-items:center}
     if (!was) { if (k === 'none') CF.sess = new Set(['日程合わず']); if (k === 'only') CF.sess = new Set(['申込なし']); if (k === 'sv') CF.sv = new Set(['回答']); if (k === 'hot') CF.next = new Set(HOT); }
     render();
   });
+  // 一覧の高さ: 画面の下まで使う（上段の高さが変わっても空白を作らない）
+  function fitTable() { var w = document.querySelector('#t-list .tbl-wrap'); if (!w || !w.offsetParent) return; w.style.maxHeight = Math.max(320, window.innerHeight - w.getBoundingClientRect().top - 16) + 'px'; }
+  window.addEventListener('resize', fitTable);
   function grp(r) { return r.app ? (r.app.session_id === 'none' ? 0 : 1) : 2; }
   function sessDate(r) { if (!r.app) return ''; var x = D.sessions.filter(function (y) { return y.id === r.app.session_id; })[0]; return x ? x.date : ''; }
   function refRank(r) { var v = refOf(r), i = WBN.REFERRERS_APPLY.indexOf(v); return v ? (i < 0 ? 90 : i) : 99; }
@@ -370,7 +373,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   }
   function render() {
     view = rows.filter(function (r) { return match(r); }).sort(SORT ? function (x, y) { var c = colOf(SORT.k), a = cval(c, x), b = cval(c, y); if (a === EMPTY && b !== EMPTY) return 1; if (b === EMPTY && a !== EMPTY) return -1; return (c.order ? ((c.order.indexOf(a) + 1 || 999) - (c.order.indexOf(b) + 1 || 999)) : a.localeCompare(b, 'ja')) * SORT.d || byDefault(x, y); } : byDefault);
-    renderHead(); $('clrAll').hidden = !Object.keys(CF).length && !SORT && !$('fQ').value;
+    renderHead(); fitTable(); $('clrAll').hidden = !Object.keys(CF).length && !SORT && !$('fQ').value;
     var apps = view.filter(function (r) { return r.app; });
     var st = [['申込', apps.filter(function (r) { return r.app.session_id !== 'none'; }).length], ['日程が合わない', apps.filter(function (r) { return r.app.session_id === 'none'; }).length], ['アンケート回答', view.filter(function (r) { return r.sv; }).length], ['うち申込なし', view.filter(function (r) { return !r.app; }).length], ['相談・BC参加希望', view.filter(function (r) { return r.sv && HOT.indexOf(r.sv.next_step) >= 0; }).length]];
     var on = statOn();
@@ -549,7 +552,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   });
   function sessDefault(s) { var W = '日月火水木金土', m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.date || ''); if (!m) return ''; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return m[1] + '年' + (+m[2]) + '月' + (+m[3]) + '日(' + W[d.getUTCDay()] + ') ' + (s.start || '') + (s.end ? '〜' + s.end : (s.start ? '〜' : '')); }
   // ---- タブ・URL・CSV ----
-  [].forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { [].forEach.call(document.querySelectorAll('.tabs button'), function (x) { x.setAttribute('aria-selected', x === b); }); ['list', 'sess', 'mail', 'urls'].forEach(function (t) { $('t-' + t).hidden = t !== b.dataset.tab; }); if (b.dataset.tab === 'mail') loadSettings(); }; });
+  [].forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { [].forEach.call(document.querySelectorAll('.tabs button'), function (x) { x.setAttribute('aria-selected', x === b); }); ['list', 'sess', 'mail', 'urls'].forEach(function (t) { $('t-' + t).hidden = t !== b.dataset.tab; }); if (b.dataset.tab === 'mail') loadSettings(); if (b.dataset.tab === 'list') fitTable(); }; });
   function urls() { var base = location.href.replace(/[#?].*$/, '').replace(/admin\.html$/, ''); $('uApply').value = base; $('uSurvey').value = base + 'survey.html'; $('uAdmin').value = base + 'admin.html#k=' + key; }
   document.addEventListener('click', function (e) { var c = e.target.dataset && e.target.dataset.copy; if (!c) return; var el = $(c); el.select(); (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).then(function () { toast('コピーしました'); }, function () { document.execCommand('copy'); toast('コピーしました'); }); });
   $('reload').onclick = function () { load(); };

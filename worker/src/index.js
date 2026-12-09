@@ -144,12 +144,28 @@ export async function apply(env, b) {
   var f = { company: clean(b.company), name: clean(b.name) };
   if (!f.company) throw new Bad('貴社名を入力してください');
   if (!f.name) throw new Bad('ご参加者名を入力してください');
-  var id = uid();
-  await env.DB.prepare('INSERT INTO applications (id,created_at,session_id,session_label,email,company,industry,employees,name,title,phone,wish,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, nowIso(), sid, label, email, f.company, clean(b.industry, 60), clean(b.employees, 40), f.name, clean(b.title, 100), clean(b.phone, 40), clean(b.wish, MAX.wish), 'form').run();
+  // 同じメールアドレスの申込があるとき（2026-12-09 オーナー決定）
+  //  ・前に「日程が合わない」で申し込んでいた → その行を新しい内容に更新（行を増やさない）
+  //  ・同じ回にもう一度 → 二重送信とみなしてその行を更新
+  //  ・別の回に参加済み（2回目の参加）→ 前の行はそのまま、新しい行を追加
+  var g = { industry: clean(b.industry, 60), employees: clean(b.employees, 40), title: clean(b.title, 100), phone: clean(b.phone, 40), wish: clean(b.wish, MAX.wish) };
+  var ex = (await env.DB.prepare('SELECT * FROM applications WHERE email=? AND deleted=0 ORDER BY created_at DESC').bind(email).all()).results || [];
+  var prev = ex.filter(function (x) { return x.session_id === NONE; })[0] || (sid !== NONE ? ex.filter(function (x) { return x.session_id === sid; })[0] : null);
+  var id, updated = false;
+  if (prev) {
+    id = prev.id; updated = true;
+    var keep = function (k) { return g[k] || prev[k] || ''; }, d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '/');
+    var note = prev.session_id === NONE && sid !== NONE ? d + ' 日程が合わない → ' + label + ' に申込（自動で更新）' : d + ' もう一度申込（自動で更新）';
+    await env.DB.prepare('UPDATE applications SET created_at=?,session_id=?,session_label=?,company=?,industry=?,employees=?,name=?,title=?,phone=?,wish=?,memo=?,updated_at=? WHERE id=?')
+      .bind(nowIso(), sid, label, f.company, keep('industry'), keep('employees'), f.name, keep('title'), keep('phone'), keep('wish'), (prev.memo ? prev.memo + '\n' : '') + note, nowIso(), id).run();
+  } else {
+    id = uid();
+    await env.DB.prepare('INSERT INTO applications (id,created_at,session_id,session_label,email,company,industry,employees,name,title,phone,wish,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, nowIso(), sid, label, email, f.company, g.industry, g.employees, f.name, g.title, g.phone, g.wish, 'form').run();
+  }
   var st = await getSettings(env), mailed = false;
   if (st.autoreply !== 'off') { try { await queueMail(env, { id: id, email: email, company: f.company, name: f.name, session_label: label, session_id: sid, industry: clean(b.industry, 60), title: clean(b.title, 100), zoom_url: s ? s.zoom_url : "", start: s ? s.start : "" }, st); mailed = true; } catch (e) { console.error('queueMail', e); } }
-  return { ok: true, id: id, session: label, mailed: mailed };
+  return { ok: true, id: id, session: label, mailed: mailed, updated: updated };
 }
 
 export async function survey(env, b) {

@@ -49,6 +49,8 @@ table{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px}
 #list-tbl .ed.hot{color:var(--c-danger);font-weight:700}
 .ro{color:var(--c-muted);font-size:13px}
 .open{min-height:34px;padding:4px 10px;font-size:13px}
+#list-tbl select.ed.none{background:var(--c-warn-bg);color:var(--c-warn);font-weight:700;border-radius:999px;border-color:#fde68a}
+#list-tbl tr.r-none td{background:#fffcf0}
 th,td{padding:8px 10px;border-bottom:1px solid #edf0f5;text-align:left;vertical-align:middle;font-size:14px}
 th{position:sticky;top:0;background:#eef2f8;z-index:2;white-space:nowrap;font-size:13px;color:#33415c}
 th.grp-a{border-top:3px solid var(--c-primary)} th.grp-s{border-top:3px solid var(--c-accent)}
@@ -251,16 +253,23 @@ td .sw{display:flex;gap:6px;align-items:center}
     if (q) { var hay = [r.app, r.sv].filter(Boolean).map(function (o) { return [o.company, o.name, o.email, o.phone, o.wish, o.useful, o.consult, o.memo, o.sales, o.industry].join(' '); }).join(' ').normalize('NFKC').toLowerCase(); if (hay.indexOf(q) < 0) return false; }
     return true;
   }
+  function grp(r) { return r.app ? (r.app.session_id === 'none' ? 0 : 1) : 2; }
+  function sessDate(r) { if (!r.app) return ''; var x = D.sessions.filter(function (y) { return y.id === r.app.session_id; })[0]; return x ? x.date : ''; }
+  function byDefault(x, y) {
+    var gx = grp(x), gy = grp(y); if (gx !== gy) return gx - gy;
+    if (gx === 1) { var dx = sessDate(x), dy = sessDate(y); if (dx !== dy) return dx < dy ? 1 : -1; }
+    return x.when < y.when ? 1 : x.when > y.when ? -1 : 0;
+  }
   function render() {
-    view = rows.filter(match);
+    view = rows.filter(match).sort(byDefault);
     var apps = view.filter(function (r) { return r.app; });
     var st = [['申込', apps.filter(function (r) { return r.app.session_id !== 'none'; }).length], ['日程が合わない', apps.filter(function (r) { return r.app.session_id === 'none'; }).length], ['アンケート回答', view.filter(function (r) { return r.sv; }).length], ['うち申込なし', view.filter(function (r) { return !r.app; }).length], ['相談・BC希望', view.filter(function (r) { return r.sv && HOT.indexOf(r.sv.next_step) >= 0; }).length]];
     $('stats').innerHTML = st.map(function (x) { return '<div class="stat"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>'; }).join('');
     $('count').textContent = view.length + ' 件';
     $('tb').innerHTML = view.map(function (r, i) {
       var a = r.app, s = r.sv, who = a || s, hot = s && HOT.indexOf(s.next_step) >= 0;
-      return '<tr data-i="' + i + '">' +
-        '<td>' + (a ? sessCell(a) : '<span class="pill p-none">申込なし</span>') + '</td>' +
+      return '<tr data-i="' + i + '"' + (a && a.session_id === 'none' ? ' class="r-none"' : '') + '>' +
+        '<td>' + (a ? sessCell(a) : '<span class="pill p-no">申込なし</span>') + '</td>' +
         '<td class="ro">' + esc(fmt(a ? a.created_at : '').slice(0, 10)) + '</td>' +
         '<td>' + ed(who, a ? 'applications' : 'surveys', 'company', '会社名') + '</td><td>' + ed(who, a ? 'applications' : 'surveys', 'name', '参加者名') + '</td>' +
         '<td>' + (a ? ed(a, 'applications', 'industry', '業種', WBN.INDUSTRIES) : '') + '</td><td>' + (a ? ed(a, 'applications', 'employees', '従業員数', WBN.EMPLOYEES) : '') + '</td>' +
@@ -291,7 +300,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   }
   function sessCell(a) {
     var v = a.session_id, known = D.sessions.some(function (x) { return x.id === v; });
-    return '<select class="ed" data-t="applications" data-id="' + esc(a.id) + '" data-f="session_id" aria-label="開催回" title="' + esc(a.session_label) + '">' + D.sessions.slice().reverse().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === v ? ' selected' : '') + '>' + esc(dayOf(x)) + '</option>'; }).join('') +
+    return '<select class="ed' + (v === 'none' ? ' none' : '') + '" data-t="applications" data-id="' + esc(a.id) + '" data-f="session_id" aria-label="開催回" title="' + esc(a.session_label) + '">' + D.sessions.slice().reverse().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === v ? ' selected' : '') + '>' + esc(dayOf(x)) + '</option>'; }).join('') +
       '<option value="none"' + (v === 'none' ? ' selected' : '') + '>日程合わず</option>' + (!known && v && v !== 'none' ? '<option selected value="' + esc(v) + '">' + esc(sessDay(a)) + '</option>' : (!v ? '<option selected value="">（日程なし）</option>' : '')) + '</select>';
   }
   function save(table, id, field, value) {
@@ -316,6 +325,7 @@ td .sw{display:flex;gap:6px;align-items:center}
       save(el.dataset.t, el.dataset.id, el.dataset.f, nv).then(function () {
         rows = WBNLink.build(D.applications, D.surveys);
         if (el.dataset.f === 'next_step') el.classList.toggle('hot', HOT.indexOf(nv) >= 0);
+        if (el.dataset.f === 'session_id') { el.classList.toggle('none', nv === 'none'); el.closest('tr').classList.toggle('r-none', nv === 'none'); }
         if (el.dataset.f === 'session_id' || el.dataset.f === 'company' || el.dataset.f === 'name') fillFilters();
       }, function () {}); return;
     }

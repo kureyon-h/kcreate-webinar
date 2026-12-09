@@ -60,6 +60,20 @@ const nk = r.body.applications.find((x) => x.email === "n@e.jp"); check((await c
 check((await call("POST", "/api/admin/mail/test", { to: "me@k.jp" }, A)).status === 200, "テスト送信");
 await call("POST", "/api/admin/settings", { autoreply: "off" }, A); const before = (await call("GET", "/api/mail/queue", null, M)).body.mails.length;
 await call("POST", "/api/apply", { session_id: sid, email: "o@e.jp", company: "O社", name: "大野" }); check((await call("GET", "/api/mail/queue", null, M)).body.mails.length === before, "自動返信を止めると送らない");
+// ---- 同じ人の2回目の申込 ----
+{
+  const cnt = async (e) => (await call('GET', '/api/admin/data', null, A)).body.applications.filter((x) => x.email === e);
+  await call('POST', '/api/apply', { session_id: NONE, email: 'again@a.jp', company: '旧社名', name: '再田', phone: '0586-1', industry: '製造' });
+  r = await call('POST', '/api/apply', { session_id: sid, email: 'Again@A.jp', company: '新社名', name: '再田' });
+  let L = await cnt('again@a.jp'); check(r.body.updated && L.length === 1 && L[0].session_id === sid && L[0].company === '新社名' && L[0].phone === '0586-1' && L[0].industry === '製造' && /日程が合わない →/.test(L[0].memo), '日程が合わない人が次の回に申し込むと、その行を更新（空欄の項目は前の値を残す・メモに記録）');
+  await call('POST', '/api/apply', { session_id: sid, email: 'again@a.jp', company: '新社名', name: '再田', title: '部長' });
+  L = await cnt('again@a.jp'); check(L.length === 1 && L[0].title === '部長', '同じ回にもう一度申し込んでも行は増えない（更新）');
+  const s9 = (await call('POST', '/api/admin/session', { date: '2027-03-01', start: '17:00', end: '18:00' }, A)).body.id;
+  r = await call('POST', '/api/apply', { session_id: s9, email: 'again@a.jp', company: '新社名', name: '再田' });
+  L = await cnt('again@a.jp'); check(!r.body.updated && L.length === 2 && L.some((x) => x.session_id === sid) && L.some((x) => x.session_id === s9), '別の回への2回目の参加は、前の行を残して追加');
+  await call('POST', '/api/apply', { session_id: NONE, email: 'again2@a.jp', company: 'X', name: 'Y' }); await call('POST', '/api/apply', { session_id: NONE, email: 'again2@a.jp', company: 'X', name: 'Y' });
+  check((await cnt('again2@a.jp')).length === 1, '日程が合わないを2回送っても1行');
+}
 // ---- 開催日のリマインド ----
 await call("POST", "/api/admin/settings", { autoreply: "off", remind: "on", remind_time: "10:00", remind_subject: "本日 {日程}", remind_body: "{氏名} 様 {参加URL} {開始時刻}" }, A);
 const drain = async () => { const q = (await call("GET", "/api/mail/queue", null, M)).body.mails; if (q.length) await call("POST", "/api/mail/done", { results: q.map((m) => ({ id: m.id, ok: true })) }, M); return q; };

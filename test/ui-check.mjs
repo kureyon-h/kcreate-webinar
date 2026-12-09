@@ -14,11 +14,12 @@ p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept(d
 // 管理: 開催回を追加
 await p.goto(B + 'admin.html#k=' + KEY); await p.waitForSelector('#app:not([hidden])');
 await p.click('.tabs button[data-tab=sess]'); await p.fill('#addSess input[name=date]', '2099-12-24'); await p.fill('#addSess input[name=zoom_url]', 'https://zoom.us/j/999'); await p.selectOption('.tsel[data-name=start] [data-hh]', '17'); await p.selectOption('.tsel[data-name=start] [data-mm]', '00'); await p.click('#addSess button[type=submit]');
-await p.waitForSelector('#sessList .row'); check((await p.textContent('#sessList')).includes('2099年12月24日(木) 17:00〜18:00'), '開催回を追加すると表示名が自動で付く');
-check((await p.textContent('#sessList')).includes('https://zoom.us/j/999') && (await p.textContent('#sessList')).includes('12/24 10:00 に送信予定'), '参加URLとリマインドの予定が出る');
-await p.click('#sessList [data-edit]'); await p.selectOption('.tsel[data-name=start] [data-hh]', '15'); await p.selectOption('.tsel[data-name=start] [data-mm]', '15'); await p.selectOption('.tsel[data-name=end] [data-hh]', '16'); await p.selectOption('.tsel[data-name=end] [data-mm]', '45'); await p.click('#sessSubmit'); await p.waitForTimeout(700);
-check((await p.textContent('#sessList')).includes('15:15〜16:45'), '時刻をプルダウンで選んで直せる（15:15〜16:45）');
-await p.click('#sessList [data-edit]'); await p.selectOption('.tsel[data-name=start] [data-hh]', '17'); await p.selectOption('.tsel[data-name=start] [data-mm]', '00'); await p.selectOption('.tsel[data-name=end] [data-hh]', '18'); await p.selectOption('.tsel[data-name=end] [data-mm]', '00'); await p.click('#sessSubmit'); await p.waitForTimeout(700);
+await p.waitForSelector('#sessList tr[data-sid]'); { const row = '#sessList tr[data-sid]'; check((await p.getAttribute(row + ' [data-k=label]', 'placeholder')) === '2099年12月24日(木) 17:00〜18:00', '開催回を追加すると表示名が自動で付く');
+check(await p.inputValue(row + ' [data-k=zoom_url]') === 'https://zoom.us/j/999' && (await p.textContent(row + ' .info')).includes('12/24 10:00 に送信予定'), '参加URLとリマインドの予定が出る');
+await p.selectOption(row + ' .tsel[data-name=start] [data-hh]', '15'); await p.waitForTimeout(500); await p.selectOption(row + ' .tsel[data-name=start] [data-mm]', '15'); await p.waitForTimeout(500); await p.selectOption(row + ' .tsel[data-name=end] [data-hh]', '16'); await p.waitForTimeout(500); await p.selectOption(row + ' .tsel[data-name=end] [data-mm]', '45'); await p.waitForTimeout(600);
+await p.fill(row + ' [data-k=zoom_url]', 'https://zoom.us/j/777'); await p.press(row + ' [data-k=zoom_url]', 'Tab'); await p.waitForTimeout(600); await p.click('#reload'); await p.waitForTimeout(800);
+check((await p.getAttribute(row + ' [data-k=label]', 'placeholder')) === '2099年12月24日(木) 15:15〜16:45' && await p.inputValue(row + ' [data-k=zoom_url]') === 'https://zoom.us/j/777', '表のまま時刻・参加URLを直して保存できる');
+await p.selectOption(row + ' .tsel[data-name=start] [data-hh]', '17'); await p.waitForTimeout(500); await p.selectOption(row + ' .tsel[data-name=start] [data-mm]', '00'); await p.waitForTimeout(500); await p.selectOption(row + ' .tsel[data-name=end] [data-hh]', '18'); await p.waitForTimeout(500); await p.selectOption(row + ' .tsel[data-name=end] [data-mm]', '00'); await p.waitForTimeout(600); }
 // 申込フォーム（スマホ）
 const m = await (await br.newContext({ viewport: { width: 390, height: 844 } })).newPage(); m.on('pageerror', (e) => errs.push(e.message));
 await m.goto(B); await m.waitForSelector('[data-q=session_id] .choice');
@@ -119,7 +120,7 @@ check(await p.inputValue('#dBody textarea[data-f=memo][data-t=applications]') ==
 const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#csv')]); const csv = fs.readFileSync(await dl.path(), 'utf8'); const nrows = (await p.$$('#tb tr')).length;
 check(csv.charCodeAt(0) === 0xfeff && csv.includes('関西ぱど') && csv.includes('平山') && csv.split('\r\n').length === nrows + 1, 'CSV（Excelで文字化けしないBOM付き） ' + csv.split('\r\n').length + '/' + (nrows + 1));
 // 受付終了の回はフォームに出ない
-await p.click('.tabs button[data-tab=sess]'); await p.click('#sessList [data-toggle]'); await p.waitForTimeout(600);
+await p.click('.tabs button[data-tab=sess]'); await p.selectOption('#sessList tr[data-sid] [data-k=status]', 'closed'); await p.waitForTimeout(700);
 await m.goto(B); await m.waitForSelector('[data-q=session_id] .choice'); check((await m.$$('[data-q=session_id] .choice')).length === 1, '受付終了にするとフォームから消える（日程が合わない だけ残る）');
 // 空白の欄に入れると、もう片方（アンケート／申込）を作って保存
 await p.click(".tabs button[data-tab=list]"); await p.click("#clrAll").catch(() => {}); await p.click("#reload"); await p.waitForTimeout(700);

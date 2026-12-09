@@ -238,6 +238,37 @@ export async function update(env, b) {
   if (!r.meta || !r.meta.changes) throw new Bad('この行は見つかりません（ほかの人が削除したかもしれません）');
   return { ok: true, value: val };
 }
+// 「申込なし」のアンケートから申込を作って紐づける（一覧の開催回で選んだとき・2026-12-09）
+export async function appFromSurvey(env, b) {
+  var sv = await env.DB.prepare('SELECT * FROM surveys WHERE id=? AND deleted=0').bind(clean(b.survey_id, 40)).first(); if (!sv) throw new Bad('このアンケートは見つかりません');
+  var sid = clean(b.session_id, 40), label = NONE_LABEL; if (!sid) throw new Bad('開催回を選んでください');
+  if (sid !== NONE) { var s = await env.DB.prepare('SELECT * FROM sessions WHERE id=? AND deleted=0').bind(sid).first(); if (!s) throw new Bad('この開催回は見つかりません'); label = sessionLabel(s); }
+  var id = uid();
+  await env.DB.prepare('INSERT INTO applications (id,created_at,session_id,session_label,referrer,email,company,name,sales,memo,source,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(id, sv.created_at, sid, label, sv.referrer || '', sv.email || '', sv.company || '', sv.name || '', sv.sales || '', 'アンケートから手で作成', 'manual', nowIso()).run();
+  await env.DB.prepare('UPDATE surveys SET app_id=?,updated_at=? WHERE id=?').bind(id, nowIso(), sv.id).run();
+  return { ok: true, id: id };
+}
+// 空白の欄に入力したとき: 申込しかない行ならアンケートを、アンケートしかない行なら申込を作って紐づけ、その欄を入れる（2026-12-09）
+export async function createAndSet(env, b) {
+  var from = clean(b.from_id, 40), id = uid(), now = nowIso();
+  if (b.kind === 'survey') {
+    if (SURVEY_FIELDS.indexOf(b.field) < 0) throw new Bad('この項目は直せません');
+    var a = await env.DB.prepare('SELECT * FROM applications WHERE id=? AND deleted=0').bind(from).first(); if (!a) throw new Bad('この申込は見つかりません');
+    await env.DB.prepare('INSERT INTO surveys (id,created_at,email,company,name,referrer,app_id,memo,source,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, now, a.email || '', a.company || '', a.name || '', a.referrer || '', a.id, '一覧から手で作成', 'manual', now).run();
+    return Object.assign(await update(env, { table: 'surveys', id: id, field: b.field, value: b.value }), { id: id });
+  }
+  if (b.kind === 'application') {
+    if (APP_FIELDS.indexOf(b.field) < 0) throw new Bad('この項目は直せません');
+    var sv = await env.DB.prepare('SELECT * FROM surveys WHERE id=? AND deleted=0').bind(from).first(); if (!sv) throw new Bad('このアンケートは見つかりません');
+    await env.DB.prepare('INSERT INTO applications (id,created_at,session_id,session_label,referrer,email,company,name,sales,memo,source,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, sv.created_at, '', '', sv.referrer || '', sv.email || '', sv.company || '', sv.name || '', sv.sales || '', 'アンケートから手で作成', 'manual', now).run();
+    await env.DB.prepare('UPDATE surveys SET app_id=?,updated_at=? WHERE id=?').bind(id, now, sv.id).run();
+    return Object.assign(await update(env, { table: 'applications', id: id, field: b.field, value: b.value }), { id: id });
+  }
+  throw new Bad('kind が正しくありません');
+}
 // 削除は「ごみ箱」扱い（deleted=1）。restore で戻せる
 export async function del(env, b) {
   var table = { applications: 1, surveys: 1, sessions: 1 }[b.table] ? b.table : ''; if (!table) throw new Bad('table が正しくありません');
@@ -267,7 +298,7 @@ export default {
       var b; try { b = await req.json(); } catch (e) { throw new Bad('送られた内容が読めません'); }
       if (!b || typeof b !== 'object') throw new Bad('送られた内容が読めません');
       if (!isAdmin) { var o = req.headers.get('Origin') || ''; if (!h['Access-Control-Allow-Origin'] && o) return json({ error: 'このページからは送れません' }, 403, h); }
-      var fn = { '/api/apply': apply, '/api/survey': survey, '/api/admin/session': saveSession, '/api/admin/update': update, '/api/admin/delete': del, '/api/admin/settings': saveSettings, '/api/admin/mail/test': mailTest, '/api/admin/mail/resend': mailResend, '/api/admin/remind/send': remindNow, '/api/admin/remind/test': remindTest }[p];
+      var fn = { '/api/apply': apply, '/api/survey': survey, '/api/admin/session': saveSession, '/api/admin/update': update, '/api/admin/delete': del, '/api/admin/app-from-survey': appFromSurvey, '/api/admin/create-and-set': createAndSet, '/api/admin/settings': saveSettings, '/api/admin/mail/test': mailTest, '/api/admin/mail/resend': mailResend, '/api/admin/remind/send': remindNow, '/api/admin/remind/test': remindTest }[p];
       if (!fn) return json({ error: 'not found' }, 404, h);
       return json(await fn(env, b), 200, h);
     } catch (e) {

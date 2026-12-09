@@ -85,23 +85,37 @@ await p.fill("#rTime", "09:30"); await p.click("#rSave"); await p.waitForTimeout
 check((await p.textContent("#mlog")).includes("リマインドのテスト") && (await p.textContent("#mlog")).includes("【本日開催】"), "リマインドの時刻を変えてテスト送信できる");
 await p.screenshot({ path: path.join(shots, "admin-mail.png"), fullPage: true });
 await p.click(".tabs button[data-tab=list]");
+// 「申込なし」の行で開催回を選ぶと申込ができる（あとの手動紐づけテストのため、別のアンケートで）
+await m.goto(B + 'survey.html'); await m.waitForSelector('[data-q=referrer] .choice');
+await m.click('[data-q=referrer] .choice >> text=関西ぱど'); await m.fill('[name=email]', 'mk@c.jp'); await m.fill('[name=company]', 'アンケだけ社'); await m.fill('[name=name]', '森');
+await m.click('[data-q=satisfaction] .choice >> nth=1'); await m.click('[data-q=next_step] .choice >> text=現時点では特になし'); await m.click('#send'); await m.waitForSelector('#done:not([hidden])');
+await p.click('#reload'); await p.waitForTimeout(700);
+{ const rmk = await rowOf(p, 'アンケだけ社'); const opt = await p.$eval(rmk + ' select[data-mk] option:nth-child(2)', (o) => o.value); await p.selectOption(rmk + ' select[data-mk]', opt); await p.waitForTimeout(1200);
+  const t2 = (await rowsOf(p)).find((t) => t.includes('アンケだけ社')); check(t2 && !t2.includes('申込なし') && t2.includes('2099/12/24'), '「申込なし」の行で開催回を選ぶと申込ができる'); }
 // 詳細: アンケートのみの行を佐藤さんの申込に手で紐づけ
 await p.click((await rowOf(p, '中広さん紹介')) + ' [data-open]'); await p.waitForSelector('#dlg[open]');
 await p.screenshot({ path: path.join(shots, 'admin-detail.png') });
 const opt = await p.$eval('#dBody select[data-link] option:has-text("サトウ")', (o) => o.value); await p.selectOption('#dBody select[data-link]', opt); await p.waitForTimeout(800);
 await p.click('#dClose'); const rows2 = await rowsOf(p);
-check(rows2.length === 2 && rows2.some((r) => r.includes('サトウ') && r.includes('ケイ・クリエイト') && r.includes('回答')), '手で紐づけ直せる');
+check(rows2.length === 3 && rows2.some((r) => r.includes('サトウ') && r.includes('ケイ・クリエイト') && r.includes('回答')), '手で紐づけ直せる');
 // 詳細で項目を直す
 await p.click((await rowOf(p, '山田')) + ' [data-open]'); await p.waitForSelector('#dlg[open]');
 await p.fill('#dBody textarea[data-f=memo][data-t=applications]', '12/25に電話'); await p.click('#dTitle'); await p.waitForTimeout(600); await p.click('#dClose');
 await p.click('#reload'); await p.waitForTimeout(600); await p.click((await rowOf(p, '山田')) + ' [data-open]'); await p.waitForSelector('#dlg[open]');
 check(await p.inputValue('#dBody textarea[data-f=memo][data-t=applications]') === '12/25に電話', 'メモが保存される'); await p.click('#dClose');
 // CSV
-const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#csv')]); const csv = fs.readFileSync(await dl.path(), 'utf8');
-check(csv.charCodeAt(0) === 0xfeff && csv.includes('関西ぱど') && csv.includes('平山') && csv.split('\r\n').length === 3, 'CSV（Excelで文字化けしないBOM付き）');
+const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#csv')]); const csv = fs.readFileSync(await dl.path(), 'utf8'); const nrows = (await p.$$('#tb tr')).length;
+check(csv.charCodeAt(0) === 0xfeff && csv.includes('関西ぱど') && csv.includes('平山') && csv.split('\r\n').length === nrows + 1, 'CSV（Excelで文字化けしないBOM付き） ' + csv.split('\r\n').length + '/' + (nrows + 1));
 // 受付終了の回はフォームに出ない
 await p.click('.tabs button[data-tab=sess]'); await p.click('#sessList [data-toggle]'); await p.waitForTimeout(600);
 await m.goto(B); await m.waitForSelector('[data-q=session_id] .choice'); check((await m.$$('[data-q=session_id] .choice')).length === 1, '受付終了にするとフォームから消える（日程が合わない だけ残る）');
+// 空白の欄に入れると、もう片方（アンケート／申込）を作って保存
+await p.click(".tabs button[data-tab=list]"); await p.selectOption("#fSess", ""); await p.click("#reload"); await p.waitForTimeout(700);
+{ const rs = await rowOf(p, "有限会社サトウ"); await p.selectOption(rs + " select[data-f=next_step]", { index: 1 }).catch(() => {}); }
+{ const r0 = (await rowsOf(p)).findIndex((t) => t.includes("株式会社テスト工業")); check(r0 >= 0, "テスト工業の行がある"); }
+await p.click("#reload"); await p.waitForTimeout(700);
+{ const rows3 = await rowsOf(p); const blankRow = rows3.findIndex((t) => /未回答/.test(t)); if (blankRow >= 0) { const sel = "#tb tr:nth-child(" + (blankRow + 1) + ") select[data-new=survey][data-f=satisfaction]"; await p.selectOption(sel, "満足"); await p.waitForTimeout(1200); }
+  check(blankRow < 0 || !(await rowsOf(p)).some((t) => /未回答/.test(t)), "申込だけの行で満足度を入れるとアンケートができる"); }
 // 鍵なし
 const g = await (await br.newContext()).newPage(); await g.goto(B + 'admin.html'); await g.waitForSelector('#gate:not([hidden])'); check(true, '鍵のないリンクでは中身が出ない');
 check(!errs.length, 'エラーなし ' + errs.join(' | '));

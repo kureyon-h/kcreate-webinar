@@ -53,6 +53,9 @@ table{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px}
 #list-tbl .ed.hot{color:var(--c-danger);font-weight:700}
 .ro{color:var(--c-muted);font-size:13px}
 .open{min-height:34px;padding:4px 10px;font-size:13px}
+#list-tbl .ed.blank{border-style:dashed;border-color:transparent}
+#list-tbl tr:hover .ed.blank{border-color:#cbd5e1}
+#list-tbl select.ed.noapp{background:#f1f3f7;color:#5b6577;font-weight:700;border-radius:999px}
 #list-tbl select.ed.none{background:var(--c-warn-bg);color:var(--c-warn);font-weight:700;border-radius:999px;border-color:#fde68a}
 #list-tbl tr.r-none td{background:#fffcf0}
 th,td{padding:8px 10px;border-bottom:1px solid #edf0f5;text-align:left;vertical-align:middle;font-size:14px}
@@ -286,16 +289,16 @@ td .sw{display:flex;gap:6px;align-items:center}
     $('tb').innerHTML = view.map(function (r, i) {
       var a = r.app, s = r.sv, who = a || s, hot = s && HOT.indexOf(s.next_step) >= 0;
       return '<tr data-i="' + i + '"' + (a && a.session_id === 'none' ? ' class="r-none"' : '') + '>' +
-        '<td>' + (a ? sessCell(a) : '<span class="pill p-no">申込なし</span>') + '</td>' +
-        '<td>' + (a ? ed(a, 'applications', 'created_at', '申込日', 'date') : '') + '</td>' +
+        '<td>' + (a ? sessCell(a) : noAppCell(s)) + '</td>' +
+        '<td>' + (a ? ed(a, 'applications', 'created_at', '申込日', 'date') : blank('application', s.id, 'created_at', '申込日', 'date')) + '</td>' +
         '<td>' + ed(who, a ? 'applications' : 'surveys', 'company', '会社名') + '</td><td>' + ed(who, a ? 'applications' : 'surveys', 'name', '参加者名') + '</td>' +
-        '<td>' + (a ? ed(a, 'applications', 'industry', '業種', WBN.INDUSTRIES) : '') + '</td><td>' + (a ? ed(a, 'applications', 'employees', '従業員数', WBN.EMPLOYEES) : '') + '</td>' +
+        '<td>' + (a ? ed(a, 'applications', 'industry', '業種', WBN.INDUSTRIES) : blank('application', s.id, 'industry', '業種', WBN.INDUSTRIES)) + '</td><td>' + (a ? ed(a, 'applications', 'employees', '従業員数', WBN.EMPLOYEES) : blank('application', s.id, 'employees', '従業員数', WBN.EMPLOYEES)) + '</td>' +
         '<td>' + (a ? mailCell(a) : '') + '</td>' +
         '<td>' + (s ? '<span class="pill p-sv">回答' + (r.surveys.length > 1 ? ' ' + r.surveys.length + '件' : '') + '</span>' : '<span class="meta">未回答</span>') + '</td>' +
-        '<td>' + (s ? ed(s, 'surveys', 'created_at', '回答日', 'date') : '') + '</td>' +
-        '<td>' + refCell(r) + '</td><td>' + (s ? ed(s, 'surveys', 'satisfaction', '満足度', WBN.SATISFACTION) : '') + '</td>' +
-        '<td>' + (s ? ed(s, 'surveys', 'next_step', '今後の希望', WBN.NEXT_STEP, hot ? 'hot' : '') : '') + '</td>' +
-        '<td>' + (s ? ed(s, 'surveys', 'useful', '参考になった内容', 'ta') : '') + '</td><td>' + (s ? ed(s, 'surveys', 'consult', '相談したい内容', 'ta') : '') + '</td>' +
+        '<td>' + (s ? ed(s, 'surveys', 'created_at', '回答日', 'date') : blank('survey', a.id, 'created_at', '回答日', 'date')) + '</td>' +
+        '<td>' + refCell(r) + '</td><td>' + (s ? ed(s, 'surveys', 'satisfaction', '満足度', WBN.SATISFACTION) : blank('survey', a.id, 'satisfaction', '満足度', WBN.SATISFACTION)) + '</td>' +
+        '<td>' + (s ? ed(s, 'surveys', 'next_step', '今後の希望', WBN.NEXT_STEP, hot ? 'hot' : '') : blank('survey', a.id, 'next_step', '今後の希望', WBN.NEXT_STEP)) + '</td>' +
+        '<td>' + (s ? ed(s, 'surveys', 'useful', '参考になった内容', 'ta') : blank('survey', a.id, 'useful', '参考になった内容', 'ta')) + '</td><td>' + (s ? ed(s, 'surveys', 'consult', '相談したい内容', 'ta') : blank('survey', a.id, 'consult', '相談したい内容', 'ta')) + '</td>' +
         '<td><div class="sw"><input class="sales" list="salesList" data-i="' + i + '" value="' + esc(salesOf(r)) + '" aria-label="営業担当">' + (salesOf(r) ? '' : '<button type="button" class="btn btn-ghost take" data-take="' + i + '">担当する</button>') + '</div></td>' +
         '<td><button type="button" class="btn btn-ghost open" data-open="' + i + '" aria-label="詳細を開く">詳細</button></td></tr>';
     }).join('');
@@ -320,6 +323,15 @@ td .sw{display:flex;gap:6px;align-items:center}
   function refOf(r) { return (r.app && r.app.referrer) || (r.sv && r.sv.referrer) || ''; }
   // 紹介元: 申込の答え（なければアンケートの答え）を出し、直すと申込（申込がない行はアンケート）に入る
   function refCell(r) { var o = r.app || r.sv, v = refOf(r); return ed(Object.assign({}, o, { referrer: v }), r.app ? 'applications' : 'surveys', 'referrer', '紹介元', WBN.REFERRERS_APPLY); }
+  // 「申込なし」の行: 開催回を選ぶと、アンケートの内容で申込を作って紐づける
+  // 空白の欄（もう片方がまだない行）。入力すると、申込／アンケートを作って紐づける
+  function blank(kind, fromId, field, label, opts) {
+    var h = ed({ id: '' }, '', field, label, opts);
+    return h.replace(/ data-t="" data-id=""/, ' data-new="' + kind + '" data-from="' + esc(fromId) + '"').replace(' class="ed', ' class="ed blank');
+  }
+  function noAppCell(s) {
+    return '<select class="ed noapp" data-mk="' + esc(s.id) + '" aria-label="開催回（選ぶと申込を作ります）" title="開催回を選ぶと、このアンケートの内容で申込を作ります"><option value="" selected>申込なし</option>' + D.sessions.slice().reverse().map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(dayOf(x)) + '</option>'; }).join('') + '<option value="none">日程合わず</option></select>';
+  }
   function sessCell(a) {
     var v = a.session_id, known = D.sessions.some(function (x) { return x.id === v; });
     return '<select class="ed' + (v === 'none' ? ' none' : '') + '" data-t="applications" data-id="' + esc(a.id) + '" data-f="session_id" aria-label="開催回" title="' + esc(a.session_label) + '">' + D.sessions.slice().reverse().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === v ? ' selected' : '') + '>' + esc(dayOf(x)) + '</option>'; }).join('') +
@@ -343,6 +355,17 @@ td .sw{display:flex;gap:6px;align-items:center}
     var op = e.target.closest('[data-open]'); if (op) openRow(view[+op.dataset.open]); });
   $('tb').addEventListener('change', function (e) {
     var el = e.target;
+    if (el.dataset.new) {
+      var nv0 = el.value.trim(); if (!nv0) return;
+      WBN.api('/api/admin/create-and-set', { kind: el.dataset.new, from_id: el.dataset.from, field: el.dataset.f, value: nv0 }, key).then(function () { toast(el.dataset.new === 'survey' ? 'アンケートを作って保存しました' : '申込を作って保存しました（開催回は「（日程なし）」なので選んでください）'); load(true); }, function (er) { toast(er.message, true); });
+      return;
+    }
+    if (el.dataset.mk) {
+      if (!el.value) return; var lab = el.selectedOptions[0].text;
+      if (!confirm('このアンケートの内容で「' + lab + '」の申込を作って紐づけますか？')) { el.value = ''; return; }
+      WBN.api('/api/admin/app-from-survey', { survey_id: el.dataset.mk, session_id: el.value }, key).then(function () { toast('申込を作って紐づけました'); load(true); }, function (er) { el.value = ''; toast(er.message, true); });
+      return;
+    }
     if (el.classList.contains('ed') && el.dataset.f) {
       var nv = el.value.trim(); el.title = nv;
       save(el.dataset.t, el.dataset.id, el.dataset.f, nv).then(function () {

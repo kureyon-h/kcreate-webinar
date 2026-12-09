@@ -80,6 +80,27 @@ await call("POST", "/api/apply", { referrer: '中広', session_id: sid, email: "
   await call('POST', '/api/apply', { referrer: '中広', session_id: NONE, email: 'again2@a.jp', company: 'X', name: 'Y' }); await call('POST', '/api/apply', { referrer: '中広', session_id: NONE, email: 'again2@a.jp', company: 'X', name: 'Y' });
   check((await cnt('again2@a.jp')).length === 1, '日程が合わないを2回送っても1行');
 }
+// ---- 申込なしのアンケートから申込を作る ----
+{
+  await call('POST', '/api/survey', { referrer: '関西ぱど', email: 'svonly@a.jp', company: 'S社', name: '須藤', satisfaction: '満足', next_step: '現時点では特になし' });
+  const d0 = (await call('GET', '/api/admin/data', null, A)).body, sv = d0.surveys.find((x) => x.email === 'svonly@a.jp');
+  const rr = await call('POST', '/api/admin/app-from-survey', { survey_id: sv.id, session_id: sid }, A);
+  const d1 = (await call('GET', '/api/admin/data', null, A)).body, ap = d1.applications.find((x) => x.id === rr.body.id);
+  check(rr.status === 200 && ap && ap.company === 'S社' && ap.referrer === '関西ぱど' && ap.session_id === sid && ap.created_at === sv.created_at && d1.surveys.find((x) => x.id === sv.id).app_id === ap.id, '申込なしのアンケートから申込を作って紐づける');
+}
+// ---- 空白の欄に入力 ----
+{
+  const d0 = (await call('GET', '/api/admin/data', null, A)).body, a0 = d0.applications.find((x) => x.email === 'n@e.jp');
+  const r1 = await call('POST', '/api/admin/create-and-set', { kind: 'survey', from_id: a0.id, field: 'satisfaction', value: '満足' }, A);
+  const d1 = (await call('GET', '/api/admin/data', null, A)).body, s1 = d1.surveys.find((x) => x.id === r1.body.id);
+  check(r1.status === 200 && s1 && s1.app_id === a0.id && s1.satisfaction === '満足' && s1.company === a0.company, '申込だけの行でアンケートの欄に入れると、アンケートを作って紐づける');
+  await call('POST', '/api/survey', { referrer: '中広', email: 'blank@a.jp', company: 'B社', name: '坂', satisfaction: '満足', next_step: '現時点では特になし' });
+  const sv = (await call('GET', '/api/admin/data', null, A)).body.surveys.find((x) => x.email === 'blank@a.jp');
+  const r2 = await call('POST', '/api/admin/create-and-set', { kind: 'application', from_id: sv.id, field: 'industry', value: '製造' }, A);
+  const d2 = (await call('GET', '/api/admin/data', null, A)).body, a2 = d2.applications.find((x) => x.id === r2.body.id);
+  check(r2.status === 200 && a2 && a2.industry === '製造' && a2.company === 'B社' && d2.surveys.find((x) => x.id === sv.id).app_id === a2.id, 'アンケートだけの行で申込の欄に入れると、申込を作って紐づける');
+  check((await call('POST', '/api/admin/create-and-set', { kind: 'survey', from_id: a0.id, field: 'deleted', value: '1' }, A)).status === 400, '直せない項目は断る');
+}
 // ---- 開催日のリマインド ----
 await call("POST", "/api/admin/settings", { autoreply: "off", remind: "on", remind_time: "10:00", remind_subject: "本日 {日程}", remind_body: "{氏名} 様 {参加URL} {開始時刻}" }, A);
 const drain = async () => { const q = (await call("GET", "/api/mail/queue", null, M)).body.mails; if (q.length) await call("POST", "/api/mail/done", { results: q.map((m) => ({ id: m.id, ok: true })) }, M); return q; };

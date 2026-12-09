@@ -36,7 +36,7 @@
     var opts = sessions.map(function (s) { return { v: s.id, l: s.label }; }).concat([{ v: WBN.NONE, l: noneLabel }]);
     qs.innerHTML =
       WBN.q('ご参加希望日程', true, sessions.length ? WBN.choices('session_id', opts) : '<p class="alert alert-err">現在、受付中の日程はありません。</p>' + WBN.choices('session_id', [{ v: WBN.NONE, l: noneLabel }]), '', 'session_id') +
-      WBN.q('今回のAIウェビナーはどの会社から紹介されましたか？', true, WBN.choices('referrer', WBN.REFERRERS), '1社のみ選択してください。', 'referrer') +
+      WBN.q('今回のAIウェビナーはどの会社から紹介されましたか？', true, WBN.choices('referrer', WBN.REFERRERS_APPLY), '1社のみ選択してください。', 'referrer') +
       WBN.q('メールアドレス', true, '<input type="email" name="email" autocomplete="email" inputmode="email" placeholder="例）info@example.co.jp">', '参加URLなどのご案内をお送りします。', 'email') +
       WBN.q('貴社名', true, '<input type="text" name="company" autocomplete="organization">', '', 'company') +
       WBN.q('業種', false, '<select name="industry"><option value="">選択してください</option>' + WBN.INDUSTRIES.map(function (v) { return '<option>' + WBN.esc(v) + '</option>'; }).join('') + '</select>', '', 'industry') +

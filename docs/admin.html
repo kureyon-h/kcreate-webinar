@@ -239,7 +239,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   function fillFilters() {
     var keep = function (id, html) { var el = $(id), v = el.value; el.innerHTML = html; el.value = v; if (el.value !== v) el.value = ''; };
     keep('fSess', '<option value="">すべての回</option>' + D.sessions.slice().reverse().map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(dayOf(s) || s.label) + (s.status === 'open' ? '（受付中）' : '') + '</option>'; }).join('') + '<option value="none">' + esc('参加希望だが日程が合わない') + '</option><option value="only">申込なし（アンケートのみ）</option>');
-    var refs = WBN.REFERRERS.slice(); D.applications.concat(D.surveys).forEach(function (x) { if (x.referrer && refs.indexOf(x.referrer) < 0) refs.push(x.referrer); });
+    var refs = WBN.REFERRERS_APPLY.slice(); D.applications.concat(D.surveys).forEach(function (x) { if (x.referrer && refs.indexOf(x.referrer) < 0) refs.push(x.referrer); });
     keep('fRef', '<option value="">すべて</option>' + refs.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '<option value="-">（未回答）</option>');
     var ss = {}; rows.forEach(function (r) { var v = salesOf(r); if (v) ss[v] = 1; });
     $('salesList').innerHTML = Object.keys(ss).sort().map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
@@ -319,7 +319,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   }
   function refOf(r) { return (r.app && r.app.referrer) || (r.sv && r.sv.referrer) || ''; }
   // 紹介元: 申込の答え（なければアンケートの答え）を出し、直すと申込（申込がない行はアンケート）に入る
-  function refCell(r) { var o = r.app || r.sv, v = refOf(r); return ed(Object.assign({}, o, { referrer: v }), r.app ? 'applications' : 'surveys', 'referrer', '紹介元', WBN.REFERRERS); }
+  function refCell(r) { var o = r.app || r.sv, v = refOf(r); return ed(Object.assign({}, o, { referrer: v }), r.app ? 'applications' : 'surveys', 'referrer', '紹介元', WBN.REFERRERS_APPLY); }
   function sessCell(a) {
     var v = a.session_id, known = D.sessions.some(function (x) { return x.id === v; });
     return '<select class="ed' + (v === 'none' ? ' none' : '') + '" data-t="applications" data-id="' + esc(a.id) + '" data-f="session_id" aria-label="開催回" title="' + esc(a.session_label) + '">' + D.sessions.slice().reverse().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === v ? ' selected' : '') + '>' + esc(dayOf(x)) + '</option>'; }).join('') +
@@ -357,7 +357,7 @@ td .sw{display:flex;gap:6px;align-items:center}
     var t = r.app ? ['applications', r.app.id] : ['surveys', r.sv.id]; save(t[0], t[1], 'sales', v).then(function () { fillFilters(); render(); });
   });
   // ---- 詳細（すべての項目を直せる） ----
-  var AF = [['session_id', '開催回', 'sess'], ['referrer', '紹介元（申込）', WBN.REFERRERS], ['email', 'メールアドレス'], ['company', '貴社名'], ['industry', '業種', WBN.INDUSTRIES], ['employees', '従業員数', WBN.EMPLOYEES], ['name', 'ご参加者名'], ['title', 'お役職'], ['phone', 'お電話番号'], ['wish', '知りたいこと・お困りごと', 'ta'], ['sales', '営業担当'], ['memo', 'メモ（申込）', 'ta']];
+  var AF = [['session_id', '開催回', 'sess'], ['referrer', '紹介元（申込）', WBN.REFERRERS_APPLY], ['email', 'メールアドレス'], ['company', '貴社名'], ['industry', '業種', WBN.INDUSTRIES], ['employees', '従業員数', WBN.EMPLOYEES], ['name', 'ご参加者名'], ['title', 'お役職'], ['phone', 'お電話番号'], ['wish', '知りたいこと・お困りごと', 'ta'], ['sales', '営業担当'], ['memo', 'メモ（申込）', 'ta']];
   var SF = [['referrer', '紹介元', WBN.REFERRERS], ['email', 'メールアドレス'], ['company', '貴社名'], ['name', 'ご参加者名'], ['satisfaction', '満足度', WBN.SATISFACTION], ['useful', '参考になった内容・詳しく知りたい内容', 'ta'], ['ai_intent', 'AIを活用したいか', WBN.AI_INTENT], ['next_step', '今後について', WBN.NEXT_STEP], ['consult', '相談したい内容・課題', 'ta'], ['contact_method', '希望の連絡方法', WBN.CONTACT], ['sales', '営業担当（アンケート）'], ['memo', 'メモ（アンケート）', 'ta']];
   function input(table, o, f) {
     var v = o[f[0]] == null ? '' : o[f[0]], at = ' data-t="' + table + '" data-id="' + esc(o.id) + '" data-f="' + f[0] + '"', h;

@@ -18,7 +18,7 @@ const m = await (await br.newContext({ viewport: { width: 390, height: 844 } }))
 await m.goto(B); await m.waitForSelector('[data-q=session_id] .choice');
 await m.click('#send'); check(await m.isVisible('[data-q=session_id] .err') && (await m.textContent('[data-q=email] .err')).includes('メールアドレス'), '未入力で送るとその欄のそばにエラー');
 await m.click('[data-q=session_id] .choice >> nth=0');
-check(await m.isVisible('[data-q=referrer] .err'), '申込フォームでも紹介元は必須'); await m.click('[data-q=referrer] .choice >> text=中広');
+check(await m.isVisible('[data-q=referrer] .err'), '申込フォームでも紹介元は必須'); check((await m.$$eval('[data-q=referrer] .choice', (c) => c.map((x) => x.innerText.trim()))).join('/') === '中広/関西ぱど/ケイ・クリエイト/分からない・その他', '申込フォームの紹介元は4つ（分からない・その他あり）'); await m.click('[data-q=referrer] .choice >> text=中広');
 await m.fill('[name=email]', 'Yamada@Example.co.jp'); await m.fill('[name=company]', '株式会社テスト工業'); await m.selectOption('[name=industry]', '製造'); await m.evaluate(() => document.activeElement.blur());
 await m.waitForTimeout(800); await m.check('[data-q=employees] input >> nth=1'); check(await m.isChecked('[data-q=employees] input >> nth=1'), '従業員数を選べる'); await m.fill('[name=name]', '山田 太郎'); await m.fill('[name=wish]', '見積作成をAIで楽にしたい');
 await m.screenshot({ path: path.join(shots, 'apply-mobile.png'), fullPage: true });

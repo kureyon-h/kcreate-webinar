@@ -379,9 +379,8 @@ td .sw{display:flex;gap:6px;align-items:center}
       return;
     }
     if (el.dataset.mk) {
-      if (!el.value) return; var lab = el.selectedOptions[0].text;
-      if (!confirm('このアンケートの内容で「' + lab + '」の申込を作って紐づけますか？')) { el.value = ''; return; }
-      WBN.api('/api/admin/app-from-survey', { survey_id: el.dataset.mk, session_id: el.value }, key).then(function () { toast('申込を作って紐づけました'); load(true); }, function (er) { el.value = ''; toast(er.message, true); });
+      if (!el.value) return; el.disabled = true; // 確認なしですぐ紐づける（2026-12-09 オーナー希望）
+      WBN.api('/api/admin/app-from-survey', { survey_id: el.dataset.mk, session_id: el.value }, key).then(function () { toast('申込を作って紐づけました'); load(true); }, function (er) { el.value = ''; el.disabled = false; toast(er.message, true); });
       return;
     }
     if (el.classList.contains('ed') && el.dataset.f) {

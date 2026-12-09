@@ -25,7 +25,7 @@ body{font-size:15px}
 .stat.on span{color:var(--c-text)}
 .stat:last-child{border-right:0}
 .stat::before{content:"";width:6px;height:28px;border-radius:3px;background:var(--acc,var(--c-primary));flex:none}
-.stat:nth-child(1){--acc:#1d4ed8}.stat:nth-child(2){--acc:#94a3b8}.stat:nth-child(3){--acc:#0f766e}.stat:nth-child(4){--acc:#d97706}.stat:nth-child(5){--acc:#dc2626}
+.stat:nth-child(1){--acc:#1d4ed8}.stat:nth-child(2){--acc:#94a3b8}.stat:nth-child(3){--acc:#0f766e}.stat:nth-child(4){--acc:#7c3aed}.stat:nth-child(5){--acc:#dc2626}
 .stat b{font-size:24px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .stat span{color:var(--c-muted);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 合計のバー＋検索（1行） */
@@ -348,17 +348,18 @@ td .sw{display:flex;gap:6px;align-items:center}
     if (q) { var hay = [r.app, r.sv].filter(Boolean).map(function (o) { return [o.company, o.name, o.email, o.phone, o.wish, o.useful, o.consult, o.memo, o.sales, o.industry, o.referrer].join(' '); }).join(' ').normalize('NFKC').toLowerCase(); if (hay.indexOf(q) < 0) return false; }
     return true;
   }
-  var STAT_KEYS = ['all', 'none', 'sv', 'only', 'hot'];
+  var STAT_KEYS = ['all', 'none', 'sv', 'sat', 'hot'];
+  var GOOD = ['非常に満足', '満足']; // 満足度の割合（非常に満足＋満足 ÷ 満足度に答えた数・未回答は数えない）
   function only(k, vals) { var ks = Object.keys(CF); if (ks.length !== 1 || ks[0] !== k || CF[k].size !== vals.length) return false; return vals.every(function (v) { return CF[k].has(v); }); }
   function statOn() {
     if (!Object.keys(CF).length) return 'all';
-    if (only('next', HOT)) return 'hot'; if (only('sess', ['日程合わず'])) return 'none'; if (only('sess', ['申込なし'])) return 'only'; if (only('sv', ['回答'])) return 'sv';
+    if (only('next', HOT)) return 'hot'; if (only('sess', ['日程合わず'])) return 'none'; if (only('sat', GOOD)) return 'sat'; if (only('sv', ['回答'])) return 'sv';
     return '';
   }
   $('stats').addEventListener('click', function (e) {
     var b = e.target.closest('[data-stat]'); if (!b) return; var k = b.dataset.stat, was = statOn() === k;
     CF = {};
-    if (!was) { if (k === 'none') CF.sess = new Set(['日程合わず']); if (k === 'only') CF.sess = new Set(['申込なし']); if (k === 'sv') CF.sv = new Set(['回答']); if (k === 'hot') CF.next = new Set(HOT); }
+    if (!was) { if (k === 'none') CF.sess = new Set(['日程合わず']); if (k === 'sat') CF.sat = new Set(GOOD); if (k === 'sv') CF.sv = new Set(['回答']); if (k === 'hot') CF.next = new Set(HOT); }
     render();
   });
   // 一覧の高さ: 画面の下まで使う（上段の高さが変わっても空白を作らない）
@@ -373,13 +374,18 @@ td .sw{display:flex;gap:6px;align-items:center}
     var rx = refRank(x), ry = refRank(y); if (rx !== ry) return rx - ry;
     return x.when < y.when ? 1 : x.when > y.when ? -1 : 0;
   }
+  function satStat() {
+    var ans = view.filter(function (r) { return r.sv && r.sv.satisfaction; }), good = ans.filter(function (r) { return GOOD.indexOf(r.sv.satisfaction) >= 0; }).length;
+    var pct = ans.length ? Math.round(good / ans.length * 1000) / 10 : null;
+    return ['満足度（' + good + '/' + ans.length + '件）', pct == null ? '—' : pct + '%', '非常に満足＋満足 ' + good + '件 ÷ 満足度の回答 ' + ans.length + '件（未回答は数えない）。押すと「非常に満足・満足」だけに絞り込み'];
+  }
   function render() {
     view = rows.filter(function (r) { return match(r); }).sort(SORT ? function (x, y) { var c = colOf(SORT.k), a = cval(c, x), b = cval(c, y); if (a === EMPTY && b !== EMPTY) return 1; if (b === EMPTY && a !== EMPTY) return -1; return (c.order ? ((c.order.indexOf(a) + 1 || 999) - (c.order.indexOf(b) + 1 || 999)) : a.localeCompare(b, 'ja')) * SORT.d || byDefault(x, y); } : byDefault);
     renderHead(); fitTable(); $('clrAll').hidden = !Object.keys(CF).length && !SORT && !$('fQ').value;
     var apps = view.filter(function (r) { return r.app; });
-    var st = [['申込', apps.filter(function (r) { return r.app.session_id !== 'none'; }).length], ['日程が合わない', apps.filter(function (r) { return r.app.session_id === 'none'; }).length], ['アンケート回答', view.filter(function (r) { return r.sv; }).length], ['うち申込なし', view.filter(function (r) { return !r.app; }).length], ['相談・BC参加希望', view.filter(function (r) { return r.sv && HOT.indexOf(r.sv.next_step) >= 0; }).length]];
+    var st = [['申込', apps.filter(function (r) { return r.app.session_id !== 'none'; }).length], ['日程が合わない', apps.filter(function (r) { return r.app.session_id === 'none'; }).length], ['アンケート回答', view.filter(function (r) { return r.sv; }).length], satStat(), ['相談・BC参加希望', view.filter(function (r) { return r.sv && HOT.indexOf(r.sv.next_step) >= 0; }).length]];
     var on = statOn();
-    $('stats').innerHTML = st.map(function (x, k) { var key = STAT_KEYS[k]; return '<button type="button" class="stat' + (on === key ? ' on' : '') + '" data-stat="' + key + '" aria-pressed="' + (on === key) + '" title="押すとこの条件で絞り込み（もう一度押すと解除）"><b>' + x[1] + '</b><span>' + x[0] + '</span></button>'; }).join('');
+    $('stats').innerHTML = st.map(function (x, k) { var key = STAT_KEYS[k]; return '<button type="button" class="stat' + (on === key ? ' on' : '') + '" data-stat="' + key + '" aria-pressed="' + (on === key) + '" title="' + esc(x[2] || '押すとこの条件で絞り込み（もう一度押すと解除）') + '"><b>' + x[1] + '</b><span>' + x[0] + '</span></button>'; }).join('');
     $('count').textContent = view.length + ' 件';
     $('tb').innerHTML = view.map(function (r, i) {
       var a = r.app, s = r.sv, who = a || s, hot = s && HOT.indexOf(s.next_step) >= 0;

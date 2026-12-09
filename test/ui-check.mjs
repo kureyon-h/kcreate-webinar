@@ -63,6 +63,8 @@ await colFilter(p, 'next', ['自社でのAI活用について個別に相談し�
 await p.click('[data-colf=company]'); await p.click('#colpop [data-sort="1"]'); { const t = await rowsOf(p); check(t[0].includes('アンケだけ社') || t[0].includes('テスト工業') || t[0].includes('サトウ') || t[0].includes('中広さん紹介'), '列の▼で並べ替えできる'); } await p.click('#clrAll');
 await p.click('.stat[data-stat=hot]'); check((await p.$$('#tb tr')).length === 1 && (await p.textContent('.stat.on')).includes('相談・BC参加希望') && await p.isVisible('[data-colf=next].on'), '「相談・BC参加希望」を押すと絞り込み');
 await p.click('.stat[data-stat=hot]'); check((await p.$$('#tb tr')).length === 3, 'もう一度押すと解除');
+{ const st = await p.textContent('.stat[data-stat=sat]'); check(/\d+(\.\d)?%/.test(st) && /満足度（\d+\/\d+件）/.test(st) && !(await p.textContent('#stats')).includes('うち申込なし'), '満足度の割合が出る（申込なしの件数は出さない）: ' + st.replace(/\s+/g, ' ')); }
+await p.click('.stat[data-stat=sat]'); check(await p.isVisible('[data-colf=sat].on'), '満足度を押すと「非常に満足・満足」に絞り込み'); await p.click('.stat[data-stat=sat]');
 await p.click('.stat[data-stat=none]'); check((await p.$$('#tb tr')).length === 1, '「日程が合わない」を押すと絞り込み'); await p.click('.stat[data-stat=all]');
 await p.fill('#fQ', 'サトウ'); await p.waitForTimeout(300); check((await p.$$('#tb tr')).length === 1, '検索できる'); await p.fill('#fQ', ''); await p.waitForTimeout(300);
 await p.screenshot({ path: path.join(shots, 'admin-list.png') });

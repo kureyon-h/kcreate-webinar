@@ -240,7 +240,7 @@ td .sw{display:flex;gap:6px;align-items:center}
         '<td>' + esc(fmt(a.created_at).slice(0, 10)) + '</td><td class="wrap2">' + esc(a.company || (s && s.company) || '') + '</td><td>' + esc(a.name || (s && s.name) || '') + '</td>' +
         '<td class="wrap2">' + esc(a.industry || '') + '</td><td>' + esc(a.employees || '') + '</td>' +
         '<td>' + (s ? '<span class="pill p-sv">回答' + (r.surveys.length > 1 ? ' ' + r.surveys.length + '件' : '') + '</span>' : '<span class="meta">未回答</span>') + '</td>' +
-        '<td>' + esc(s ? s.referrer : '') + '</td><td>' + esc(s ? s.satisfaction : '') + '</td>' +
+        '<td class="nw">' + esc(s ? s.referrer : '') + '</td><td class="nw">' + esc(s ? s.satisfaction : '') + '</td>' +
         '<td class="wrap2">' + (s ? (hot ? '<span class="pill p-hot">' + esc(s.next_step) + '</span>' : esc(s.next_step)) : '') + '</td>' +
         '<td><div class="sw"><input class="sales" list="salesList" data-i="' + i + '" value="' + esc(salesOf(r)) + '" aria-label="営業担当">' + (salesOf(r) ? '' : '<button type="button" class="btn btn-ghost take" data-take="' + i + '">担当する</button>') + '</div></td></tr>';
     }).join('');

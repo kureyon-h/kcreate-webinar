@@ -71,10 +71,10 @@ await p.fill(yr + ' textarea[data-f=consult]', '見積の自動化と議事録')
 await p.click('#reload'); await p.waitForTimeout(700);
 const yr2 = await rowOf(p, "山田"); check(await p.inputValue(yr2 + ' select[data-f=industry]') === '小売' && await p.inputValue(yr2 + ' textarea[data-f=consult]') === '見積の自動化と議事録', "一覧から直接直して保存できる（業種・相談内容）");
 check((await rowsOf(p)).some((t) => t.includes('見積の自動化と議事録')), "相談したい内容が一覧に出る");
-{ const r3 = await rowOf(p, "山田"); await p.fill(r3 + ' input[data-f=created_at][data-t=applications]', '2026-11-30'); await p.press(r3 + ' input[data-f=created_at][data-t=applications]', 'Tab'); await p.waitForTimeout(600);
-  const r4 = await rowOf(p, "山田"); await p.fill(r4 + ' input[data-f=created_at][data-t=surveys]', '2026-12-01'); await p.press(r4 + ' input[data-f=created_at][data-t=surveys]', 'Tab'); await p.waitForTimeout(600);
+{ const r3 = await rowOf(p, "山田"); await p.click(r3 + ' input[data-f=created_at][data-t=applications]'); await p.fill(r3 + ' input[data-f=created_at][data-t=applications]', '2026/11/30'); await p.press(r3 + ' input[data-f=created_at][data-t=applications]', 'Tab'); await p.waitForTimeout(600);
+  const r4 = await rowOf(p, "山田"); await p.click(r4 + ' input[data-f=created_at][data-t=surveys]'); await p.fill(r4 + ' input[data-f=created_at][data-t=surveys]', '12/1'); await p.press(r4 + ' input[data-f=created_at][data-t=surveys]', 'Tab'); await p.waitForTimeout(600);
   await p.click('#reload'); await p.waitForTimeout(700); const r5 = await rowOf(p, "山田");
-  check(await p.inputValue(r5 + ' input[data-f=created_at][data-t=applications]') === '2026-11-30' && await p.inputValue(r5 + ' input[data-f=created_at][data-t=surveys]') === '2026-12-01', '申込日・回答日を一覧で直せる'); }
+  check(await p.inputValue(r5 + ' input[data-f=created_at][data-t=applications]') === '11/30' && await p.inputValue(r5 + ' input[data-f=created_at][data-t=surveys]') === '12/01', '申込日・回答日を一覧で直せる（短い表示・「12/1」でも入る）'); }
 // 自動返信の設定
 await p.click(".tabs button[data-tab=mail]"); await p.waitForFunction(() => document.getElementById("sSubject").value);
 const log = await p.textContent("#mlog"); check((log.match(/順番待ち/g) || []).length === 2 && log.includes("yamada@example.co.jp"), "申込2件の自動返信が順番待ちに入っている");

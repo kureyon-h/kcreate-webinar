@@ -54,3 +54,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--c-primary);outline:3p
 .done h2{margin:0 0 8px}
 .foot{text-align:center;color:var(--c-muted);font-size:14px;margin-top:28px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* 事後アンケートはオレンジ（申込フォームとひと目で分ける・2026-12-09）。白い文字とのコントラスト 4.5:1 以上 */
+body.survey{--c-primary:#c2410c;--c-primary-dark:#9a3412}
+body.survey .hero{background:linear-gradient(135deg,#9a3412,#c2410c)}
+body.survey .choice:hover{border-color:#f0b08a}
+body.survey .choice:has(input:checked){background:#fff4ec}
+body.survey input:focus,body.survey select:focus,body.survey textarea:focus{outline-color:rgba(194,65,12,.18)}

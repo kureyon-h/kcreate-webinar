@@ -4,6 +4,9 @@ const require = createRequire(import.meta.url), pw = require(process.env.PW), di
 const B = 'http://localhost:8797/', KEY = 'testkey_' + 'x'.repeat(32), shots = path.join(dir, 'shots'); fs.mkdirSync(shots, { recursive: true });
 const rowsOf = (pg) => pg.$$eval('#tb tr', (trs) => trs.map((tr) => [...tr.cells].map((td) => { const f = td.querySelector('select,input,textarea'); return f ? (f.tagName === 'SELECT' ? ((f.selectedOptions[0] || {}).text || '') : f.value) : td.innerText; }).join(' | ')));
 const rowOf = async (pg, txt) => { const i = (await rowsOf(pg)).findIndex((t) => t.includes(txt)); if (i < 0) throw new Error('行が見つからない: ' + txt); return '#tb tr:nth-child(' + (i + 1) + ')'; };
+// 列見出しの▼で絞り込む（vals だけ残す）
+const colFilter = async (pg, k, vals) => { await pg.click('[data-colf=' + k + ']'); await pg.waitForSelector('#colpop'); await pg.click('#colpop [data-all="0"]');
+  for (const v of vals) await pg.check('#colpop .vals input[value="' + v + '"]'); await pg.click('#colpop [data-ok]'); await pg.waitForTimeout(200); };
 let ok = 0, ng = 0; const check = (c, m) => { console.log((c ? 'OK ' : 'NG ') + m); c ? ok++ : ng++; };
 const br = await pw.chromium.launch({ channel: 'chrome' }); const errs = [];
 const ctx = await br.newContext({ viewport: { width: 1360, height: 900 }, acceptDownloads: true }); const p = await ctx.newPage();
@@ -54,12 +57,14 @@ check(await p.$eval('#tb tr.r-none select.ed.none', (e) => getComputedStyle(e).b
 check((await p.textContent('#stats')).includes('1相談・BC希望') || (await p.$$eval('.stat', (s) => s.map((x) => x.innerText))).some((t) => /1\s*相談/.test(t)), '相談・BC希望の数');
 // 営業担当を一覧で書く
 const salesIn = await p.$((await rowOf(p, '山田')) + ' input.sales'); await salesIn.fill('平山'); await salesIn.press('Tab'); await p.waitForTimeout(600);
-await p.selectOption('#fSales', '平山'); check((await p.$$('#tb tr')).length === 1, '営業担当で絞り込める');
-await p.selectOption('#fSales', ''); await p.selectOption('#fNext', 'hot'); check((await p.$$('#tb tr')).length === 1, '相談・BC希望で絞り込める');
-await p.selectOption('#fNext', ''); await p.click('.stat[data-stat=hot]'); check((await p.$$('#tb tr')).length === 1 && await p.inputValue('#fNext') === 'hot' && (await p.textContent('.stat.on')).includes('相談・BC参加希望'), '「相談・BC参加希望」を押すと絞り込み');
-await p.click('.stat[data-stat=hot]'); check((await p.$$('#tb tr')).length === 3 && await p.inputValue('#fNext') === '', 'もう一度押すと解除');
+await colFilter(p, 'sales', ['平山']); check((await p.$$('#tb tr')).length === 1 && await p.isVisible('[data-colf=sales].on'), '列の▼で営業担当を絞り込める（見出しに印）');
+await p.click('#clrAll'); check((await p.$$('#tb tr')).length === 3, '「絞り込みを全部外す」で戻る');
+await colFilter(p, 'next', ['自社でのAI活用について個別に相談したい']); check((await p.$$('#tb tr')).length === 1, '列の▼で今後の希望を絞り込める'); await p.click('#clrAll');
+await p.click('[data-colf=company]'); await p.click('#colpop [data-sort="1"]'); { const t = await rowsOf(p); check(t[0].includes('アンケだけ社') || t[0].includes('テスト工業') || t[0].includes('サトウ') || t[0].includes('中広さん紹介'), '列の▼で並べ替えできる'); } await p.click('#clrAll');
+await p.click('.stat[data-stat=hot]'); check((await p.$$('#tb tr')).length === 1 && (await p.textContent('.stat.on')).includes('相談・BC参加希望') && await p.isVisible('[data-colf=next].on'), '「相談・BC参加希望」を押すと絞り込み');
+await p.click('.stat[data-stat=hot]'); check((await p.$$('#tb tr')).length === 3, 'もう一度押すと解除');
 await p.click('.stat[data-stat=none]'); check((await p.$$('#tb tr')).length === 1, '「日程が合わない」を押すと絞り込み'); await p.click('.stat[data-stat=all]');
-await p.selectOption('#fNext', ''); await p.fill('#fQ', 'サトウ'); await p.waitForTimeout(300); check((await p.$$('#tb tr')).length === 1, '検索できる'); await p.fill('#fQ', ''); await p.waitForTimeout(300);
+await p.fill('#fQ', 'サトウ'); await p.waitForTimeout(300); check((await p.$$('#tb tr')).length === 1, '検索できる'); await p.fill('#fQ', ''); await p.waitForTimeout(300);
 await p.screenshot({ path: path.join(shots, 'admin-list.png') });
 // 「担当する」: 名前を覚えて1クリックで入る
 await p.click((await rowOf(p, "サトウ")) + " .take"); await p.waitForTimeout(300); const tc = await p.evaluate(() => [document.getElementById("toast").className, document.getElementById("toast").textContent, document.activeElement.id]); check(/err/.test(tc[0]) && tc[2] === "myName", "名前が未入力なら案内が出る " + tc.join(" / "));
@@ -110,7 +115,7 @@ check(csv.charCodeAt(0) === 0xfeff && csv.includes('関西ぱど') && csv.includ
 await p.click('.tabs button[data-tab=sess]'); await p.click('#sessList [data-toggle]'); await p.waitForTimeout(600);
 await m.goto(B); await m.waitForSelector('[data-q=session_id] .choice'); check((await m.$$('[data-q=session_id] .choice')).length === 1, '受付終了にするとフォームから消える（日程が合わない だけ残る）');
 // 空白の欄に入れると、もう片方（アンケート／申込）を作って保存
-await p.click(".tabs button[data-tab=list]"); await p.selectOption("#fSess", ""); await p.click("#reload"); await p.waitForTimeout(700);
+await p.click(".tabs button[data-tab=list]"); await p.click("#clrAll").catch(() => {}); await p.click("#reload"); await p.waitForTimeout(700);
 { const rs = await rowOf(p, "有限会社サトウ"); await p.selectOption(rs + " select[data-f=next_step]", { index: 1 }).catch(() => {}); }
 { const r0 = (await rowsOf(p)).findIndex((t) => t.includes("株式会社テスト工業")); check(r0 >= 0, "テスト工業の行がある"); }
 await p.click("#reload"); await p.waitForTimeout(700);

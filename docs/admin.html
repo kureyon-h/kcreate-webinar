@@ -28,14 +28,46 @@ body{font-size:15px}
 .stat:nth-child(1){--acc:#1d4ed8}.stat:nth-child(2){--acc:#94a3b8}.stat:nth-child(3){--acc:#0f766e}.stat:nth-child(4){--acc:#d97706}.stat:nth-child(5){--acc:#dc2626}
 .stat b{font-size:24px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .stat span{color:var(--c-muted);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* フィルターは1行 */
+/* 合計のバー＋検索（1行） */
+.sumbar{display:flex;gap:10px;align-items:stretch;margin-bottom:10px}
+.sumbar .stats{flex:1;margin:0;min-width:0}
+.q2{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--c-border);border-radius:12px;padding:0 12px;box-shadow:var(--shadow);color:var(--c-muted);width:300px;flex:none}
+.q2:focus-within{border-color:var(--c-primary)}
+.q2 input{border:0;min-height:44px;padding:4px;font-size:14px;width:100%;background:transparent}
+.q2 input:focus{outline:0}
+.sumbar .count{align-self:center}
+.sumbar .clr{align-self:center;min-height:40px;font-size:13px;white-space:nowrap}
+/* 列見出しのフィルター（スプレッドシート風） */
+th .th{display:flex;align-items:center;gap:4px;justify-content:space-between}
+th .th span{white-space:normal;line-height:1.25;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#list-tbl th{padding:6px 4px 6px 8px;white-space:normal}
+.cf{flex:none;border:1px solid transparent;background:transparent;border-radius:6px;width:22px;height:24px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:#64748b;padding:0}
+.cf:hover{background:#dde5f2;color:var(--c-text)}
+.cf.on{background:var(--c-primary);color:#fff}
+.cf.sorted{border-color:var(--c-primary);color:var(--c-primary)}
+#colpop{position:fixed;z-index:60;background:#fff;border:1px solid var(--c-border);border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.22);width:290px;padding:10px;font-size:14px}
+#colpop h4{margin:0 0 6px;font-size:14px}
+#colpop .srt{display:flex;gap:6px;margin-bottom:8px}
+#colpop .srt button{flex:1;min-height:34px;font-size:13px;padding:4px 6px}
+#colpop .srt button.on{border-color:var(--c-primary);color:var(--c-primary);font-weight:700}
+#colpop input[type=search]{min-height:36px;font-size:14px;padding:4px 10px;margin-bottom:6px}
+#colpop .links{display:flex;gap:12px;font-size:13px;margin-bottom:4px}
+#colpop .links button{border:0;background:none;color:var(--c-primary);cursor:pointer;padding:2px 0;font:inherit;font-size:13px}
+#colpop .vals{max-height:260px;overflow:auto;border:1px solid #edf0f5;border-radius:8px;padding:4px}
+#colpop .vals label{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;cursor:pointer;line-height:1.35}
+#colpop .vals label:hover{background:#f4f7fd}
+#colpop .vals input{width:18px;height:18px;flex:none;accent-color:var(--c-primary)}
+#colpop .vals .n{margin-left:auto;color:var(--c-muted);font-size:12px}
+#colpop .act{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+#colpop .act .btn{min-height:36px;padding:4px 14px;font-size:14px}
+/* （旧）フィルターは1行 */
 .filters{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;background:#fff;border:1px solid var(--c-border);border-radius:12px;padding:8px 10px;margin-bottom:10px;box-shadow:var(--shadow);overflow-x:auto}
 .filters label{display:flex;align-items:center;gap:0;flex:none;border:1px solid var(--c-border);border-radius:999px;background:#f8fafc;padding-left:12px;font-size:12px;font-weight:700;color:var(--c-muted);white-space:nowrap;transition:border-color .15s}
 .filters label:hover,.filters label:focus-within{border-color:var(--c-primary)}
 .filters select,.filters input{min-height:36px;padding:4px 26px 4px 8px;font-size:14px;width:auto;min-width:0;max-width:150px;text-overflow:ellipsis;border:0;background-color:transparent;border-radius:999px;font-weight:700;color:var(--c-text)}
 .filters select:focus,.filters input:focus{outline:0}
 .filters label.q{flex:1 1 200px;min-width:200px}
-.filters #fSess{max-width:170px}
+
 .filters input[type=search]{flex:1;max-width:none;width:100%;padding-right:12px;font-weight:400}
 .count{margin-left:auto;flex:none;color:#fff;background:var(--c-primary-dark);border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;white-space:nowrap}
 .tbl-wrap{background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);overflow:auto;max-height:calc(100vh - 290px)}
@@ -134,22 +166,12 @@ td .sw{display:flex;gap:6px;align-items:center}
 </div></header>
 <main class="wrap">
   <section id="t-list">
-    <div class="stats" id="stats"></div>
-    <div class="filters">
-      <label>開催回<select id="fSess"></select></label>
-      <label>紹介元<select id="fRef"></select></label>
-      <label>今後の希望<select id="fNext"><option value="">すべて</option><option value="hot">相談・BC参加希望</option><option value="none">現時点では特になし</option></select></label>
-      <label>アンケート<select id="fSv"><option value="">すべて</option><option value="yes">回答あり</option><option value="no">未回答</option><option value="only">申込なし（アンケートのみ）</option></select></label>
-      <label>営業担当<select id="fSales"></select></label>
-      <label class="q">検索<input type="search" id="fQ" placeholder="会社名・氏名・メールなど"></label>
-      <span class="count" id="count"></span>
-    </div>
+    <div class="sumbar"><div class="stats" id="stats"></div>
+      <label class="q2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="fQ" placeholder="検索（会社名・氏名・メールなど）" aria-label="検索"></label>
+      <span class="count" id="count"></span><button type="button" class="btn btn-ghost clr" id="clrAll" hidden>絞り込みを全部外す</button></div>
     <div class="tbl-wrap"><table id="list-tbl">
-      <colgroup><col style="width:128px"><col style="width:66px"><col style="width:150px"><col style="width:100px"><col style="width:108px"><col style="width:92px"><col style="width:80px"><col style="width:66px"><col style="width:66px"><col style="width:104px"><col style="width:108px"><col style="width:200px"><col style="width:170px"><col style="width:170px"><col style="width:144px"><col style="width:58px"></colgroup>
-      <thead><tr>
-        <th class="grp-a">開催回</th><th class="grp-a">申込日</th><th class="grp-a">会社名</th><th class="grp-a">参加者名</th><th class="grp-a">業種</th><th class="grp-a">従業員</th><th class="grp-a">自動返信</th>
-        <th class="grp-s">アンケート</th><th class="grp-s">回答日</th><th>紹介元</th><th class="grp-s">満足度</th><th class="grp-s">今後の希望</th><th class="grp-s">参考になった内容・詳しく知りたい内容</th><th class="grp-s">相談したい内容・課題</th><th>営業担当</th><th></th>
-      </tr></thead>
+      <colgroup><col style="width:128px"><col style="width:72px"><col style="width:150px"><col style="width:100px"><col style="width:108px"><col style="width:92px"><col style="width:80px"><col style="width:72px"><col style="width:72px"><col style="width:104px"><col style="width:108px"><col style="width:200px"><col style="width:164px"><col style="width:164px"><col style="width:144px"><col style="width:58px"></colgroup>
+      <thead><tr id="thr"></tr></thead>
       <tbody id="tb"></tbody>
     </table><div class="empty" id="empty" hidden>条件に合う行はありません</div></div>
   </section>
@@ -244,37 +266,97 @@ td .sw{display:flex;gap:6px;align-items:center}
   // 一覧・絞り込みは日付だけ（例 2026/12/24(木)）。CSV と詳細は時刻つきのまま
   function dayOf(sess) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(sess && sess.date || ''); if (!m) return ''; return m[1] + '/' + m[2] + '/' + m[3] + '(' + '日月火水木金土'[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + ')'; }
   function sessDay(a) { var s = D.sessions.filter(function (x) { return x.id === a.session_id; })[0]; return dayOf(s) || (a.session_label || '（日程なし）').replace(/\s*\d{1,2}:\d{2}.*$/, ''); }
+  // ---- 列（見出しのフィルター・並べ替え用の値） ----
+  function jday(iso) { return iso ? new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '/') : ''; }
+  function mailLabel(r) { if (!r.app) return ''; var m = mailOf(r.app); return m ? ({ sent: '送信済', queued: '送信待ち', error: 'エラー' }[m.status] || m.status) : (r.app.source === 'import' ? 'ー' : '未送信'); }
+  var COLS = [
+    { k: 'sess', t: '開催回', g: 'a', v: function (r) { return r.app ? (r.app.session_id === 'none' ? '日程合わず' : sessDay(r.app)) : '申込なし'; } },
+    { k: 'adate', t: '申込日', g: 'a', v: function (r) { return r.app ? jday(r.app.created_at) : ''; } },
+    { k: 'company', t: '会社名', g: 'a', v: function (r) { return (r.app || r.sv).company || ''; } },
+    { k: 'name', t: '参加者名', g: 'a', v: function (r) { return (r.app || r.sv).name || ''; } },
+    { k: 'industry', t: '業種', g: 'a', v: function (r) { return r.app ? r.app.industry || '' : ''; }, order: WBN.INDUSTRIES },
+    { k: 'employees', t: '従業員', g: 'a', v: function (r) { return r.app ? r.app.employees || '' : ''; }, order: WBN.EMPLOYEES },
+    { k: 'mail', t: '自動返信', g: 'a', v: mailLabel, order: ['送信済', '送信待ち', 'エラー', '未送信', 'ー'] },
+    { k: 'sv', t: 'アンケート', g: 's', v: function (r) { return r.sv ? '回答' : '未回答'; }, order: ['回答', '未回答'] },
+    { k: 'sdate', t: '回答日', g: 's', v: function (r) { return r.sv ? jday(r.sv.created_at) : ''; } },
+    { k: 'ref', t: '紹介元', g: '', v: function (r) { return refOf(r); }, order: WBN.REFERRERS_APPLY },
+    { k: 'sat', t: '満足度', g: 's', v: function (r) { return r.sv ? r.sv.satisfaction || '' : ''; }, order: WBN.SATISFACTION },
+    { k: 'next', t: '今後の希望', g: 's', v: function (r) { return r.sv ? r.sv.next_step || '' : ''; }, order: WBN.NEXT_STEP },
+    { k: 'useful', t: '参考になった内容・詳しく知りたい内容', g: 's', v: function (r) { return r.sv ? r.sv.useful || '' : ''; } },
+    { k: 'consult', t: '相談したい内容・課題', g: 's', v: function (r) { return r.sv ? r.sv.consult || '' : ''; } },
+    { k: 'sales', t: '営業担当', g: '', v: function (r) { return salesOf(r); } },
+    { k: '', t: '', g: '' }
+  ];
+  var CF = {}, SORT = null, EMPTY = '（空白）';
+  function colOf(k) { return COLS.filter(function (c) { return c.k === k; })[0]; }
+  function cval(c, r) { var v = String(c.v(r) || '').trim(); return v || EMPTY; }
+  function renderHead() {
+    $('thr').innerHTML = COLS.map(function (c) {
+      if (!c.k) return '<th></th>';
+      var on = CF[c.k], st = SORT && SORT.k === c.k;
+      return '<th' + (c.g ? ' class="grp-' + c.g + '"' : '') + '><div class="th"><span title="' + esc(c.t) + '">' + esc(c.t) + (st ? (SORT.d > 0 ? ' ↑' : ' ↓') : '') + '</span><button type="button" class="cf' + (on ? ' on' : '') + (st ? ' sorted' : '') + '" data-colf="' + c.k + '" aria-label="' + esc(c.t) + 'で絞り込み・並べ替え" title="' + (on ? '絞り込み中（押して変更）' : '絞り込み・並べ替え') + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + (on ? '<path d="M3 5h18l-7 8v6l-4-2v-4z"/>' : '<path d="M7 10l5 5 5-5z"/>') + '</svg></button></div></th>';
+    }).join('');
+  }
+  function closePop() { var p = $('colpop'); if (p) p.remove(); }
+  function openPop(k, btn) {
+    closePop(); var c = colOf(k), cnt = {}, others = rows.filter(function (r) { return match(r, k); });
+    others.forEach(function (r) { var v = cval(c, r); cnt[v] = (cnt[v] || 0) + 1; });
+    rows.forEach(function (r) { var v = cval(c, r); if (!(v in cnt)) cnt[v] = 0; });
+    var vals = Object.keys(cnt).sort(function (a, b) {
+      if (a === EMPTY) return 1; if (b === EMPTY) return -1;
+      if (c.order) { var ia = c.order.indexOf(a), ib = c.order.indexOf(b); if (ia >= 0 || ib >= 0) return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); }
+      if (k === 'sess' || k === 'adate' || k === 'sdate') return a < b ? 1 : -1; // 日付は新しい順
+      return a.localeCompare(b, 'ja');
+    });
+    var sel = CF[k], pop = document.createElement('div'); pop.id = 'colpop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', c.t + 'の絞り込み');
+    pop.innerHTML = '<h4>' + esc(c.t) + '</h4><div class="srt"><button type="button" class="btn btn-ghost' + (SORT && SORT.k === k && SORT.d > 0 ? ' on' : '') + '" data-sort="1">↑ 昇順</button><button type="button" class="btn btn-ghost' + (SORT && SORT.k === k && SORT.d < 0 ? ' on' : '') + '" data-sort="-1">↓ 降順</button><button type="button" class="btn btn-ghost" data-sort="0">いつもの並び</button></div>' +
+      (vals.length > 8 ? '<input type="search" placeholder="値をさがす">' : '') +
+      '<div class="links"><button type="button" data-all="1">すべて選択</button><button type="button" data-all="0">すべて外す</button></div><div class="vals">' +
+      vals.map(function (v) { return '<label><input type="checkbox" value="' + esc(v) + '"' + (!sel || sel.has(v) ? ' checked' : '') + '><span>' + esc(v.length > 60 ? v.slice(0, 60) + '…' : v) + '</span><span class="n">' + cnt[v] + '</span></label>'; }).join('') +
+      '</div><div class="act"><button type="button" class="btn btn-ghost" data-clear="1">この列の絞り込みを外す</button><button type="button" class="btn btn-primary" data-ok="1">OK</button></div>';
+    document.body.appendChild(pop);
+    var rc = btn.getBoundingClientRect(), left = Math.min(rc.left - 10, window.innerWidth - pop.offsetWidth - 10); pop.style.left = Math.max(10, left) + 'px'; pop.style.top = Math.min(rc.bottom + 6, window.innerHeight - pop.offsetHeight - 10) + 'px';
+    var q = pop.querySelector('input[type=search]'); if (q) { q.focus(); q.oninput = function () { var t = q.value.normalize('NFKC').toLowerCase(); [].forEach.call(pop.querySelectorAll('.vals label'), function (l) { l.hidden = t && l.textContent.normalize('NFKC').toLowerCase().indexOf(t) < 0; }); }; }
+    pop.onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.sort != null) { var d = +b.dataset.sort; SORT = d ? { k: k, d: d } : null; closePop(); render(); return; }
+      if (b.dataset.all != null) { [].forEach.call(pop.querySelectorAll('.vals label:not([hidden]) input'), function (i) { i.checked = b.dataset.all === '1'; }); return; }
+      if (b.dataset.clear) { delete CF[k]; closePop(); render(); return; }
+      if (b.dataset.ok) {
+        var boxes = [].slice.call(pop.querySelectorAll('.vals input')), chosen = boxes.filter(function (i) { return i.checked; }).map(function (i) { return i.value; });
+        if (chosen.length === boxes.length) delete CF[k]; else CF[k] = new Set(chosen);
+        closePop(); render();
+      }
+    };
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-colf]'); if (b) { e.stopPropagation(); if ($('colpop') && $('colpop').dataset.k === b.dataset.colf) { closePop(); return; } openPop(b.dataset.colf, b); $('colpop').dataset.k = b.dataset.colf; return; }
+    if ($('colpop') && !e.target.closest('#colpop')) closePop();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePop(); });
+  $('clrAll').onclick = function () { CF = {}; SORT = null; $('fQ').value = ''; render(); };
   function fillFilters() {
-    var keep = function (id, html) { var el = $(id), v = el.value; el.innerHTML = html; el.value = v; if (el.value !== v) el.value = ''; };
-    keep('fSess', '<option value="">すべての回</option>' + D.sessions.slice().reverse().map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(dayOf(s) || s.label) + (s.status === 'open' ? '（受付中）' : '') + '</option>'; }).join('') + '<option value="none">' + esc('参加希望だが日程が合わない') + '</option><option value="only">申込なし（アンケートのみ）</option>');
-    var refs = WBN.REFERRERS_APPLY.slice(); D.applications.concat(D.surveys).forEach(function (x) { if (x.referrer && refs.indexOf(x.referrer) < 0) refs.push(x.referrer); });
-    keep('fRef', '<option value="">すべて</option>' + refs.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '<option value="-">（未回答）</option>');
     var ss = {}; rows.forEach(function (r) { var v = salesOf(r); if (v) ss[v] = 1; });
     $('salesList').innerHTML = Object.keys(ss).sort().map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
-    keep('fSales', '<option value="">すべて</option><option value="-">（未記入）</option>' + Object.keys(ss).sort().map(function (v) { return '<option>' + esc(v) + '</option>'; }).join(''));
   }
   function salesOf(r) { return (r.app ? r.app.sales : '') || (r.sv ? r.sv.sales : '') || ''; }
-  function match(r) {
-    var fs = $('fSess').value, fr = $('fRef').value, fn = $('fNext').value, fv = $('fSv').value, fsa = $('fSales').value, q = $('fQ').value.normalize('NFKC').trim().toLowerCase();
-    if (fs === 'only' ? r.app : fs === 'none' ? !(r.app && r.app.session_id === 'none') : fs && !(r.app && r.app.session_id === fs)) return false;
-    if (fr === '-' ? refOf(r) : fr && refOf(r) !== fr) return false;
-    if (fn === 'hot' && !(r.sv && HOT.indexOf(r.sv.next_step) >= 0)) return false;
-    if (fn === 'none' && !(r.sv && r.sv.next_step === '現時点では特になし')) return false;
-    if (fv === 'yes' && !r.sv) return false; if (fv === 'no' && r.sv) return false; if (fv === 'only' && r.app) return false;
-    var s = salesOf(r); if (fsa === '-' ? s : fsa && s !== fsa) return false;
-    if (q) { var hay = [r.app, r.sv].filter(Boolean).map(function (o) { return [o.company, o.name, o.email, o.phone, o.wish, o.useful, o.consult, o.memo, o.sales, o.industry].join(' '); }).join(' ').normalize('NFKC').toLowerCase(); if (hay.indexOf(q) < 0) return false; }
+  function match(r, skip) {
+    for (var k in CF) { if (k === skip) continue; if (!CF[k].has(cval(colOf(k), r))) return false; }
+    var q = $('fQ').value.normalize('NFKC').trim().toLowerCase();
+    if (q) { var hay = [r.app, r.sv].filter(Boolean).map(function (o) { return [o.company, o.name, o.email, o.phone, o.wish, o.useful, o.consult, o.memo, o.sales, o.industry, o.referrer].join(' '); }).join(' ').normalize('NFKC').toLowerCase(); if (hay.indexOf(q) < 0) return false; }
     return true;
   }
   var STAT_KEYS = ['all', 'none', 'sv', 'only', 'hot'];
+  function only(k, vals) { var ks = Object.keys(CF); if (ks.length !== 1 || ks[0] !== k || CF[k].size !== vals.length) return false; return vals.every(function (v) { return CF[k].has(v); }); }
   function statOn() {
-    var fs = $('fSess').value, fv = $('fSv').value, fn = $('fNext').value;
-    if (fn === 'hot') return 'hot'; if (fs === 'none') return 'none'; if (fv === 'only') return 'only'; if (fv === 'yes') return 'sv';
-    return !fs && !fv && !fn ? 'all' : '';
+    if (!Object.keys(CF).length) return 'all';
+    if (only('next', HOT)) return 'hot'; if (only('sess', ['日程合わず'])) return 'none'; if (only('sess', ['申込なし'])) return 'only'; if (only('sv', ['回答'])) return 'sv';
+    return '';
   }
   $('stats').addEventListener('click', function (e) {
     var b = e.target.closest('[data-stat]'); if (!b) return; var k = b.dataset.stat, was = statOn() === k;
-    $('fSess').value = ''; $('fSv').value = ''; $('fNext').value = '';
-    if (!was) { if (k === 'none') $('fSess').value = 'none'; if (k === 'sv') $('fSv').value = 'yes'; if (k === 'only') $('fSv').value = 'only'; if (k === 'hot') $('fNext').value = 'hot'; }
+    CF = {};
+    if (!was) { if (k === 'none') CF.sess = new Set(['日程合わず']); if (k === 'only') CF.sess = new Set(['申込なし']); if (k === 'sv') CF.sv = new Set(['回答']); if (k === 'hot') CF.next = new Set(HOT); }
     render();
   });
   function grp(r) { return r.app ? (r.app.session_id === 'none' ? 0 : 1) : 2; }
@@ -287,7 +369,8 @@ td .sw{display:flex;gap:6px;align-items:center}
     return x.when < y.when ? 1 : x.when > y.when ? -1 : 0;
   }
   function render() {
-    view = rows.filter(match).sort(byDefault);
+    view = rows.filter(function (r) { return match(r); }).sort(SORT ? function (x, y) { var c = colOf(SORT.k), a = cval(c, x), b = cval(c, y); if (a === EMPTY && b !== EMPTY) return 1; if (b === EMPTY && a !== EMPTY) return -1; return (c.order ? ((c.order.indexOf(a) + 1 || 999) - (c.order.indexOf(b) + 1 || 999)) : a.localeCompare(b, 'ja')) * SORT.d || byDefault(x, y); } : byDefault);
+    renderHead(); $('clrAll').hidden = !Object.keys(CF).length && !SORT && !$('fQ').value;
     var apps = view.filter(function (r) { return r.app; });
     var st = [['申込', apps.filter(function (r) { return r.app.session_id !== 'none'; }).length], ['日程が合わない', apps.filter(function (r) { return r.app.session_id === 'none'; }).length], ['アンケート回答', view.filter(function (r) { return r.sv; }).length], ['うち申込なし', view.filter(function (r) { return !r.app; }).length], ['相談・BC参加希望', view.filter(function (r) { return r.sv && HOT.indexOf(r.sv.next_step) >= 0; }).length]];
     var on = statOn();
@@ -355,7 +438,6 @@ td .sw{display:flex;gap:6px;align-items:center}
       toast('保存しました');
     }, function (e) { toast(e.message, true); throw e; });
   }
-  ['fSess', 'fRef', 'fNext', 'fSv', 'fSales'].forEach(function (id) { $(id).addEventListener('change', render); });
   $('fQ').addEventListener('input', function () { clearTimeout(this._t); this._t = setTimeout(render, 150); });
   $('tb').addEventListener('click', function (e) {
     var tk = e.target.closest('[data-take]');

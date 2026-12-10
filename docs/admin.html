@@ -11,7 +11,31 @@
 body{font-size:15px}
 .top{position:sticky;top:0;z-index:20;background:var(--c-primary-dark);color:#fff;box-shadow:var(--shadow)}
 .top .in{margin:0;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
-.top h1{font-size:18px;margin:0;flex:1;min-width:220px}
+.top h1{font-size:18px;margin:0}
+.ttl{flex:1;min-width:220px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+/* voice@ に届いた返信のお知らせ（2026-12-10） */
+.rbtn{font:inherit;font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 14px;border-radius:999px;cursor:pointer;border:1px solid rgba(255,255,255,.35);background:transparent;color:#dbe4ff;transition:background-color .15s}
+.rbtn:hover{background:rgba(255,255,255,.12)}
+.rbtn.new{background:#f97316;border-color:#fdba74;color:#fff;box-shadow:0 0 0 0 rgba(249,115,22,.7);animation:rping 1.8s ease-out infinite}
+.rbtn.new:hover{background:#ea580c}
+.rbtn.new b{background:#fff;color:#c2410c;border-radius:999px;min-width:22px;padding:0 6px;text-align:center;font-size:13px;line-height:20px}
+.rbtn.warn{border-color:#fecaca;color:#fecaca}
+@keyframes rping{0%{box-shadow:0 0 0 0 rgba(249,115,22,.65)}70%{box-shadow:0 0 0 10px rgba(249,115,22,0)}100%{box-shadow:0 0 0 0 rgba(249,115,22,0)}}
+@media (prefers-reduced-motion: reduce){.rbtn.new{animation:none}}
+.dlg-b.one{grid-template-columns:1fr}
+.rp{border:1px solid var(--c-border);border-left:5px solid #f97316;border-radius:10px;padding:12px 14px}
+.rp.done{border-left-color:#cbd5e1;background:#f8fafc}
+.rp .rh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:6px}
+.rp .rh b{font-size:16px}
+.rp .who{font-size:13px;color:var(--c-muted)}
+.rp .tag{font-size:12px;font-weight:700;border-radius:4px;padding:0 6px;background:#ffedd5;color:#9a3412}
+.rp.done .tag{background:#e2e8f0;color:#475569}
+.rp .sub{font-size:13px;color:var(--c-muted);margin:0 0 6px}
+.rp .bd{font-family:inherit;white-space:pre-wrap;word-break:break-word;background:#fff;border:1px solid #edf0f5;border-radius:8px;padding:10px 12px;margin:0 0 10px;font-size:15px;max-height:320px;overflow:auto}
+.rp .act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rp .act .btn{text-decoration:none;min-height:40px;padding:6px 14px;font-size:14px}
+.rnote{margin:0;font-size:13px;color:var(--c-muted)}
+.rnote.err{color:var(--c-danger);font-weight:700}
 .tabs{display:flex;gap:4px}
 .tabs button{font:inherit;font-weight:700;color:#dbe4ff;background:transparent;border:0;border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
 .tabs button[aria-selected=true]{background:#fff;color:var(--c-primary-dark)}
@@ -172,7 +196,7 @@ td .sw{display:flex;gap:6px;align-items:center}
 <div id="gate" hidden class="card"><h1 style="font-size:20px">管理画面のリンクが正しくありません</h1><p id="gateMsg">共有された管理画面のリンク（最後に #k=… が付いたもの）を開いてください。</p></div>
 <div id="app" hidden>
 <header class="top"><div class="in">
-  <h1>ウェビナー申込・アンケート管理</h1>
+  <div class="ttl"><h1>ウェビナー申込・アンケート管理</h1><button type="button" id="replyBtn" class="rbtn" hidden aria-haspopup="dialog"></button></div>
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="list" aria-selected="true">一覧</button>
     <button role="tab" data-tab="sess" aria-selected="false">開催回</button>
@@ -523,7 +547,7 @@ td .sw{display:flex;gap:6px;align-items:center}
   }
   var cur = null;
   function openRow(r) {
-    cur = r; var a = r.app, html = '';
+    cur = r; var a = r.app, html = ''; replyOpen = false; $('dBody').classList.remove('one');
     $('dTitle').textContent = ((a && a.company) || (r.sv && r.sv.company) || '') + '　' + ((a && a.name) || (r.sv && r.sv.name) || '');
     var ms = a ? (D.mails || []).filter(function (x) { return x.app_id === a.id; }) : [], ml = ms[ms.length - 1];
     var mailInfo = a ? '<p class="meta">自動返信: ' + (ml ? '<b class="st-' + ml.status + '">' + ({ sent: '送信済み ' + esc(fmt(ml.sent_at)), queued: '順番待ち', error: '送信できませんでした（' + esc(ml.error) + '）' }[ml.status] || esc(ml.status)) + '</b>' : (a.source === 'import' ? 'なし（Googleフォームのころの申込）' : 'なし')) + '　<button type="button" class="btn btn-ghost take" data-resend="' + esc(a.id) + '">' + (ml ? 'もう一度送る' : '自動返信を送る') + '</button></p>' : '';
@@ -543,6 +567,10 @@ td .sw{display:flex;gap:6px;align-items:center}
     save(el.dataset.t, el.dataset.id, el.dataset.f, el.value.trim()).then(function () { rows = WBNLink.build(D.applications, D.surveys); fillFilters(); render(); }, function () {});
   });
   $('dBody').addEventListener('click', function (e) {
+    var rd = e.target.closest('[data-rdone]');
+    if (rd) { rd.disabled = true; WBN.api('/api/admin/reply/done', { id: rd.closest('[data-rid]').dataset.rid, done: rd.dataset.rdone === '1', by: $('myName').value.trim() }, key).then(function (res) { R = res; renderReplyBtn(); openReplies(); toast(rd.dataset.rdone === '1' ? '確認済みにしました' : '未確認に戻しました'); }, function (er) { rd.disabled = false; toast(er.message, true); }); return; }
+    var ra = e.target.closest('[data-rapp]');
+    if (ra) { var rr = rows.filter(function (x) { return x.app && x.app.id === ra.dataset.rapp; })[0]; if (rr) openRow(rr); else toast('この申込は一覧に見つかりません', true); return; }
     var rs = e.target.closest('[data-resend]');
     if (rs) { if (!confirm('この申込者に自動返信メールを送りますか？')) return; rs.disabled = true; WBN.api('/api/admin/mail/resend', { app_id: rs.dataset.resend }, key).then(function () { toast('送信の順番待ちに入れました（5分以内に送られます）'); load(true); $('dlg').close(); }, function (er) { rs.disabled = false; toast(er.message, true); }); return; }
     var b = e.target.closest('[data-del]'); if (!b) return;
@@ -550,6 +578,41 @@ td .sw{display:flex;gap:6px;align-items:center}
     WBN.api('/api/admin/delete', { table: b.dataset.del, id: b.dataset.id }, key).then(function () { $('dlg').close(); toast('削除しました'); load(true); }, function (er) { toast(er.message, true); });
   });
   $('dClose').onclick = function () { $('dlg').close(); };
+  $('dlg').addEventListener('close', function () { replyOpen = false; });
+  // ---- voice@ に届いた返信のお知らせ（2026-12-10）: 1分ごとに確認し、左上に「📩 返信メールあり」 ----
+  var R = null, replyOpen = false, baseTitle = document.title, VOICE = 'voice@k-create.co.jp';
+  function renderReplyBtn() {
+    var b = $('replyBtn'); if (!R) return; b.hidden = false;
+    var stale = !R.checked_at || Date.now() - new Date(R.checked_at).getTime() > 30 * 60e3, bad = !R.new_count && (R.error || stale);
+    b.className = 'rbtn' + (R.new_count ? ' new' : bad ? ' warn' : '');
+    b.innerHTML = R.new_count ? '📩 返信メールあり <b>' + R.new_count + '</b>' : bad ? '⚠ 返信の確認が止まっています' : '✉ 返信メール';
+    b.title = R.new_count ? '押すと返信の内容が見られます' : bad ? '押すと詳しい状態が見られます' : '新着の返信はありません（押すと過去の返信）';
+    b.setAttribute('aria-label', R.new_count ? '返信メールあり ' + R.new_count + '件' : b.textContent);
+    document.title = (R.new_count ? '(' + R.new_count + ') 📩 ' : '') + baseTitle;
+  }
+  function loadReplies() {
+    if (!key) return Promise.resolve();
+    return WBN.api('/api/admin/replies', null, key).then(function (r) { var prev = R ? R.new_count : null; R = r; renderReplyBtn(); if (prev !== null && r.new_count > prev) toast('📩 新しい返信メールが届きました'); }, function () {});
+  }
+  function replyCard(x) {
+    var a = x.app_id && D ? D.applications.filter(function (y) { return y.id === x.app_id; })[0] : null, done = x.status === 'done';
+    return '<div class="rp' + (done ? ' done' : '') + '" data-rid="' + esc(x.id) + '"><div class="rh"><span class="tag">' + (done ? '確認済み' : '新着') + '</span><b>' + esc(a ? a.company + '　' + a.name + ' 様' : (x.from_name || x.from_addr)) + '</b>' +
+      '<span class="who">' + esc((x.from_name ? x.from_name + ' ' : '') + '<' + x.from_addr + '>') + '</span><span class="who">受信 ' + esc(fmt(x.received_at)) + '</span></div>' +
+      (a ? '<p class="sub">申込: ' + esc(sessName(a)) + '</p>' : '') + '<p class="sub">件名: ' + esc(x.subject) + '</p><pre class="bd">' + esc(x.body) + '</pre><div class="act">' +
+      (done ? '<button type="button" class="btn btn-ghost" data-rdone="0">未確認に戻す</button><span class="who">確認済み ' + esc(fmt(x.done_at)) + (x.done_by ? '（' + esc(x.done_by) + '）' : '') + '</span>' : '<button type="button" class="btn btn-primary" data-rdone="1">確認済みにする</button>') +
+      (x.thread_id ? '<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://mail.google.com/mail/?authuser=' + VOICE + '#all/' + encodeURIComponent(x.thread_id) + '">Gmail で開く（voice@）</a>' : '') +
+      (a ? '<button type="button" class="btn btn-ghost" data-rapp="' + esc(a.id) + '">申込の詳細</button>' : '') + '</div></div>';
+  }
+  function openReplies() {
+    if (!R) return; replyOpen = true; $('dTitle').textContent = '📩 voice@ に届いた返信メール'; var b = $('dBody'), list = R.replies || [], first = !$('dlg').open; b.classList.add('one');
+    b.innerHTML = '<p class="rnote">ウェビナーの自動返信・リマインドのメールに返ってきたものです（5分ごとに確認・新着が上）。最終確認 ' + esc(R.checked_at ? fmt(R.checked_at) : 'まだありません') + '</p>' +
+      (R.error ? '<p class="rnote err">返信の確認でエラーが出ています: ' + esc(R.error) + '<br>→ voice@ で自動返信のスクリプトを開き、許可してから「開始する」を押してください。</p>' : !R.checked_at || Date.now() - new Date(R.checked_at).getTime() > 30 * 60e3 ? '<p class="rnote err">30分以上確認できていません。voice@ で自動返信のスクリプトが「送信中」になっているか確かめてください。</p>' : '') +
+      (list.length ? list.map(replyCard).join('') : '<p class="empty">まだ返信メールはありません。</p>');
+    if (first) { $('dlg').showModal(); WBN.reveal(b.querySelectorAll('.rp'), { duration: 0.25 }); }
+  }
+  $('replyBtn').onclick = function () { loadReplies().then(openReplies); };
+  setInterval(function () { if (document.visibilityState === 'visible' && !replyOpen) loadReplies(); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !replyOpen) loadReplies(); });
   // ---- 開催回 ----
   var remindDefault = '10:00';
   function todayJst() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
@@ -652,7 +715,7 @@ td .sw{display:flex;gap:6px;align-items:center}
     WBN.api('/api/admin/remind/test', b, key).then(function () { toast('リマインドのテスト送信を順番待ちに入れました（5分以内に届きます）'); loadSettings(); }, function (e) { toast(e.message, true); }); };
   $('sTest').onclick = function () { testSend(false); }; $('sTestNone').onclick = function () { testSend(true); };
   setInterval(function () { if (!$('dlg').open && document.visibilityState === 'visible' && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) load(true); }, 120000); // 2分ごとに新しい申込を取り込む
-  load(true).then(function () { if (key) WBN.api('/api/admin/settings', null, key).then(function (r) { remindDefault = r.settings.remind_time || '10:00'; if (D) renderSess(); }, function () {}); });
+  load(true).then(loadReplies).then(function () { if (key) WBN.api('/api/admin/settings', null, key).then(function (r) { remindDefault = r.settings.remind_time || '10:00'; if (D) renderSess(); }, function () {}); });
 })();
 </script>
 </body>

@@ -116,7 +116,35 @@ export async function remindTest(env, b) {
 
 export async function mailQueue(env) {
   var r = await env.DB.prepare("SELECT id,to_addr,subject,body,from_name FROM mails WHERE status='queued' ORDER BY created_at LIMIT 30").all();
-  return { mails: r.results || [] };
+  // 返信さがし用: 最近送ったメールの件名（この件名のスレッドに届いたものだけを返信として拾う・2026-12-10）
+  var since = new Date(Date.now() - 180 * 864e5).toISOString();
+  var s = await env.DB.prepare("SELECT DISTINCT subject FROM mails WHERE status='sent' AND sent_at>=? AND length(subject)>0 LIMIT 300").bind(since).all();
+  return { mails: r.results || [], subjects: (s.results || []).map(function (x) { return x.subject; }) };
+}
+// ---- voice@ に届いた返信（2026-12-10）。Google スクリプトが見つけて送る → 管理画面の左上にお知らせ ----
+async function setRaw(env, k, v) { await env.DB.prepare("INSERT INTO settings (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(k, v, nowIso()).run(); }
+export async function mailReplies(env, b) {
+  var list = Array.isArray(b.replies) ? b.replies.slice(0, 50) : [], n = 0;
+  for (var i = 0; i < list.length; i++) { var x = list[i] || {}, id = clean(x.id, 64); if (!id) continue;
+    var from = normEmail(x.from_addr), at = new Date(x.received_at || Date.now()); if (isNaN(at)) at = new Date();
+    var a = from ? await env.DB.prepare("SELECT id FROM applications WHERE email=? AND deleted=0 ORDER BY created_at DESC").bind(from).first() : null;
+    var r = await env.DB.prepare("INSERT OR IGNORE INTO replies (id,thread_id,from_addr,from_name,subject,body,received_at,app_id,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .bind(id, clean(x.thread_id, 64), from, clean(x.from_name, 100), clean(x.subject, 300), clean(x.body, 8000), at.toISOString(), a ? a.id : "", "new", nowIso()).run();
+    if (r.meta && r.meta.changes) n++; }
+  await setRaw(env, "reply_checked_at", nowIso()); await setRaw(env, "reply_error", clean(b.error, 300));
+  return { ok: true, n: n };
+}
+export async function adminReplies(env) {
+  var r = await env.DB.prepare("SELECT * FROM replies ORDER BY CASE status WHEN 'new' THEN 0 ELSE 1 END, received_at DESC LIMIT 100").all();
+  var c = await env.DB.prepare("SELECT count(*) AS n FROM replies WHERE status='new'").first();
+  var st = await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('reply_checked_at','reply_error')").all(), o = {};
+  (st.results || []).forEach(function (x) { o[x.key] = x.value; });
+  return { replies: r.results || [], new_count: c ? Number(c.n) : 0, checked_at: o.reply_checked_at || "", error: o.reply_error || "" };
+}
+export async function replyDone(env, b) {
+  var done = b.done !== false, r = await env.DB.prepare("UPDATE replies SET status=?,done_at=?,done_by=? WHERE id=?").bind(done ? "done" : "new", done ? nowIso() : "", done ? clean(b.by, 40) : "", clean(b.id, 64)).run();
+  if (!r.meta || !r.meta.changes) throw new Bad("この返信は見つかりません");
+  return Object.assign({ ok: true }, await adminReplies(env));
 }
 export async function mailDone(env, b) {
   var list = Array.isArray(b.results) ? b.results.slice(0, 50) : [];
@@ -288,17 +316,19 @@ export default {
         if (!safeEq(req.headers.get('X-Mail-Key'), env.MAIL_KEY)) return json({ error: 'mail key' }, 401, h);
         if (req.method === 'GET' && p === '/api/mail/queue') return json(await mailQueue(env), 200, h);
         if (req.method === 'POST' && p === '/api/mail/done') return json(await mailDone(env, await req.json()), 200, h);
+        if (req.method === 'POST' && p === '/api/mail/replies') return json(await mailReplies(env, await req.json()), 200, h);
         return json({ error: 'not found' }, 404, h);
       }
       var isAdmin = p.indexOf('/api/admin/') === 0;
       if (isAdmin && !safeEq(req.headers.get('X-Admin-Key'), env.ADMIN_KEY)) return json({ error: '管理画面のリンクが正しくありません。共有されたリンクを開き直してください' }, 401, h);
       if (isAdmin && req.method === 'GET' && p === '/api/admin/data') return json(await adminData(env), 200, h);
       if (isAdmin && req.method === 'GET' && p === '/api/admin/settings') return json(await adminSettings(env), 200, h);
+      if (isAdmin && req.method === 'GET' && p === '/api/admin/replies') return json(await adminReplies(env), 200, h);
       if (req.method !== 'POST') return json({ error: 'not found' }, 404, h);
       var b; try { b = await req.json(); } catch (e) { throw new Bad('送られた内容が読めません'); }
       if (!b || typeof b !== 'object') throw new Bad('送られた内容が読めません');
       if (!isAdmin) { var o = req.headers.get('Origin') || ''; if (!h['Access-Control-Allow-Origin'] && o) return json({ error: 'このページからは送れません' }, 403, h); }
-      var fn = { '/api/apply': apply, '/api/survey': survey, '/api/admin/session': saveSession, '/api/admin/update': update, '/api/admin/delete': del, '/api/admin/app-from-survey': appFromSurvey, '/api/admin/create-and-set': createAndSet, '/api/admin/settings': saveSettings, '/api/admin/mail/test': mailTest, '/api/admin/mail/resend': mailResend, '/api/admin/remind/send': remindNow, '/api/admin/remind/test': remindTest }[p];
+      var fn = { '/api/apply': apply, '/api/survey': survey, '/api/admin/session': saveSession, '/api/admin/update': update, '/api/admin/delete': del, '/api/admin/app-from-survey': appFromSurvey, '/api/admin/create-and-set': createAndSet, '/api/admin/settings': saveSettings, '/api/admin/mail/test': mailTest, '/api/admin/mail/resend': mailResend, '/api/admin/remind/send': remindNow, '/api/admin/remind/test': remindTest, '/api/admin/reply/done': replyDone }[p];
       if (!fn) return json({ error: 'not found' }, 404, h);
       return json(await fn(env, b), 200, h);
     } catch (e) {

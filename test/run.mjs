@@ -124,4 +124,18 @@ check((await call("POST", "/api/admin/remind/send", { session_id: s2 }, A)).body
 r = await call("POST", "/api/admin/remind/test", { to: "me@k.jp", session_id: s2 }, A); rq = await drain(); check(rq.length === 1 && rq[0].to_addr === "me@k.jp" && rq[0].body.includes("見本 太郎"), "リマインドのテスト送信");
 await call("POST", "/api/admin/settings", { remind: "off" }, A); r = await call("POST", "/api/admin/session", { date: "2027-02-01", start: "17:00" }, A); await call("POST", "/api/apply", { referrer: '中広', session_id: r.body.id, email: "w@a.jp", company: "X", name: "W" });
 await runReminders(env, T("2027-02-01", "12:00")); check((await drain()).length === 0, "リマインドを止めると送らない");
+// ---- voice@ に届いた返信（2026-12-10） ----
+{ const M2 = { "X-Mail-Key": env.MAIL_KEY };
+  let q = await call("GET", "/api/mail/queue", null, M2); check(Array.isArray(q.body.subjects) && q.body.subjects.includes("受付 N社"), "順番待ちと一緒に、送った件名の一覧を返す（返信さがし用）");
+  check((await call("POST", "/api/mail/replies", { replies: [] })).status === 401, "鍵なしでは返信を登録できない");
+  const rp = { id: "g1", thread_id: "t1", from_addr: "N@E.jp", from_name: "中村", subject: "Re: 受付 N社", body: "当日は2名で参加します", received_at: "2026-12-10T01:00:00Z" };
+  let r2 = await call("POST", "/api/mail/replies", { replies: [rp, { id: "g2", from_addr: "zz@x.jp", subject: "Re: 受付", body: "x" }] }, M2); check(r2.body.n === 2, "返信を2件登録");
+  r2 = await call("POST", "/api/mail/replies", { replies: [rp] }, M2); check(r2.body.n === 0, "同じ返信は二重に登録しない");
+  check((await call("GET", "/api/admin/replies")).status === 401, "鍵なしでは返信を読めない");
+  r2 = await call("GET", "/api/admin/replies", null, A); const g1 = r2.body.replies.find((x) => x.id === "g1");
+  check(r2.body.new_count === 2 && g1.from_addr === "n@e.jp" && g1.app_id && g1.body === "当日は2名で参加します" && r2.body.checked_at, "管理画面で新着2件・申込と紐づく・最終確認の時刻");
+  r2 = await call("POST", "/api/admin/reply/done", { id: "g1", by: "平山" }, A); check(r2.body.new_count === 1 && r2.body.replies.find((x) => x.id === "g1").done_by === "平山" && r2.body.replies[0].id === "g2", "確認済みにすると新着から外れ、下に並ぶ");
+  r2 = await call("POST", "/api/admin/reply/done", { id: "g1", done: false }, A); check(r2.body.new_count === 2, "未確認に戻せる");
+  check((await call("POST", "/api/admin/reply/done", { id: "nope" }, A)).status === 400, "ない返信はエラー");
+  await call("POST", "/api/mail/replies", { replies: [], error: "Gmail の許可がありません" }, M2); check((await call("GET", "/api/admin/replies", null, A)).body.error === "Gmail の許可がありません", "スクリプト側のエラーを管理画面に出せる"); }
 console.log(ok + " OK / " + ng + " NG"); process.exit(ng ? 1 : 0);

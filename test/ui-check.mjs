@@ -129,6 +129,25 @@ await p.click(".tabs button[data-tab=list]"); await p.click("#clrAll").catch(() 
 await p.click("#reload"); await p.waitForTimeout(700);
 { const rows3 = await rowsOf(p); const blankRow = rows3.findIndex((t) => /未回答/.test(t)); if (blankRow >= 0) { const sel = "#tb tr:nth-child(" + (blankRow + 1) + ") select[data-new=survey][data-f=satisfaction]"; await p.selectOption(sel, "満足"); await p.waitForTimeout(1200); }
   check(blankRow < 0 || !(await rowsOf(p)).some((t) => /未回答/.test(t)), "申込だけの行で満足度を入れるとアンケートができる"); }
+// voice@ に届いた返信のお知らせ（2026-12-10）
+{ const MK = { 'X-Mail-Key': 'mailkey_' + 'y'.repeat(30), 'Content-Type': 'application/json' };
+  const post = (u, b) => fetch(B.slice(0, -1) + u, { method: 'POST', headers: MK, body: JSON.stringify(b) });
+  await post('/api/mail/replies', { replies: [] }); await p.reload(); await p.waitForSelector('#app:not([hidden])'); await p.waitForTimeout(500);
+  check(await p.isVisible('#replyBtn') && (await p.textContent('#replyBtn')).includes('返信メール') && !(await p.getAttribute('#replyBtn', 'class')).includes('new'), '新着がないときは控えめな「✉ 返信メール」');
+  await post('/api/mail/replies', { replies: [{ id: 'ui1', thread_id: '18c0abc', from_addr: 'yamada@example.co.jp', from_name: '山田 太郎', subject: 'Re: 【お申し込み受付】中小企業AI活用 無料ウェビナー', body: '当日は2名で参加します。\n<b>よろしく</b>お願いします。', received_at: new Date().toISOString() }] });
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(600);
+  check((await p.getAttribute('#replyBtn', 'class')).includes('new') && (await p.textContent('#replyBtn')).includes('返信メールあり') && (await p.textContent('#replyBtn b')) === '1' && (await p.title()).startsWith('(1)'), '返信が届くとタイトルの右に「📩 返信メールあり 1」・タブ名にも (1)');
+  const hb = await p.$eval('.ttl h1', (e) => e.getBoundingClientRect()), bb = await p.$eval('#replyBtn', (e) => e.getBoundingClientRect());
+  check(bb.left > hb.right && bb.left - hb.right < 40 && Math.abs((bb.top + bb.bottom) / 2 - (hb.top + hb.bottom) / 2) < 8, 'お知らせはタイトルのすぐ右・同じ高さ');
+  await p.screenshot({ path: path.join(shots, 'reply-badge.png'), clip: { x: 0, y: 0, width: 1360, height: 120 } });
+  await p.click('#replyBtn'); await p.waitForSelector('#dlg[open] .rp');
+  const txt = await p.textContent('#dBody .rp');
+  check(txt.includes('株式会社テスト工業') && txt.includes('当日は2名で参加します。') && txt.includes('<b>よろしく</b>') && txt.includes('新着'), '押すと返信の内容（申込の会社名・本文そのまま）が見られる');
+  check((await p.getAttribute('#dBody .rp a', 'href')).includes('authuser=voice@k-create.co.jp#all/18c0abc'), 'Gmail（voice@）で開くリンク');
+  await p.screenshot({ path: path.join(shots, 'reply-popup.png') });
+  await p.click('#dBody [data-rdone="1"]'); await p.waitForTimeout(600);
+  check((await p.textContent('#dBody .rp .tag')) === '確認済み' && (await p.textContent('#dBody .rp')).includes('確認済み') && !(await p.getAttribute('#replyBtn', 'class')).includes('new') && !(await p.title()).startsWith('('), '「確認済みにする」でお知らせが消える');
+  await p.click('#dBody [data-rapp]'); await p.waitForTimeout(400); check((await p.textContent('#dTitle')).includes('株式会社テスト工業') && await p.isVisible('#dBody .box.a'), '申込の詳細へ移れる'); await p.click('#dClose'); }
 // 鍵なし
 const g = await (await br.newContext()).newPage(); await g.goto(B + 'admin.html'); await g.waitForSelector('#gate:not([hidden])'); check(true, '鍵のないリンクでは中身が出ない');
 check(!errs.length, 'エラーなし ' + errs.join(' | '));

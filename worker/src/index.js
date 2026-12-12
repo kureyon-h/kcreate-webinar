@@ -22,7 +22,7 @@ function uid() { return crypto.randomUUID().replace(/-/g, '').slice(0, 20); }
 
 function cors(req, env) {
   var o = req.headers.get('Origin') || '', ok = String(env.ALLOWED_ORIGINS || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-  var h = { 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Key,X-Mail-Key', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
+  var h = { 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Key,X-Mail-Key,X-Partner-Key', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
   if (ok.indexOf(o) >= 0) h['Access-Control-Allow-Origin'] = o;
   return h;
 }
@@ -305,6 +305,24 @@ export async function del(env, b) {
   return { ok: true };
 }
 
+// ---- 紹介元の会社用の申込一覧（2026-12-12）: 関西ぱど・中広がそれぞれ自分の紹介分だけ見る。直せるのは営業担当とメモだけ ----
+// 鍵は会社ごと（secret PARTNER_KEY_KANSAIPADO / PARTNER_KEY_CHUCO）。管理画面の鍵とは別
+export const PARTNERS = [{ id: 'kansaipado', ref: '関西ぱど', secret: 'PARTNER_KEY_KANSAIPADO' }, { id: 'chuco', ref: '中広', secret: 'PARTNER_KEY_CHUCO' }];
+export const PARTNER_APP_FIELDS = ['id', 'created_at', 'session_id', 'session_label', 'company', 'name', 'industry', 'employees', 'title', 'phone', 'email', 'wish', 'sales', 'memo'];
+export function partnerOf(env, key) { return PARTNERS.filter(function (x) { return safeEq(key, env[x.secret]); })[0] || null; }
+export async function partnerData(env, pt) {
+  var s = await env.DB.prepare('SELECT id,date,start,end,label FROM sessions WHERE deleted=0 ORDER BY date,start').all();
+  var a = await env.DB.prepare('SELECT ' + PARTNER_APP_FIELDS.join(',') + ' FROM applications WHERE deleted=0 AND referrer=? ORDER BY created_at').bind(pt.ref).all();
+  return { company: pt.ref, sessions: (s.results || []).map(function (x) { return { id: x.id, date: x.date, label: sessionLabel(x) }; }), applications: a.results || [], at: nowIso() };
+}
+export async function partnerUpdate(env, pt, b) {
+  var field = String(b.field || ''); if (field !== 'sales' && field !== 'memo') throw new Bad('この項目は直せません');
+  var id = clean(b.id, 40), val = clean(b.value, MAX[field] || 300);
+  var r = await env.DB.prepare('UPDATE applications SET ' + field + '=?,updated_at=? WHERE id=? AND deleted=0 AND referrer=?').bind(val, nowIso(), id, pt.ref).run();
+  if (!r.meta || !r.meta.changes) throw new Bad('この申込は見つかりません（紹介元が変わったか、削除されたかもしれません）');
+  return { ok: true, value: val };
+}
+
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(runReminders(env, new Date(event.scheduledTime || Date.now())).catch(function (e) { console.error("remind", e && e.stack || e); })); },
   async fetch(req, env) {
@@ -317,6 +335,13 @@ export default {
         if (req.method === 'GET' && p === '/api/mail/queue') return json(await mailQueue(env), 200, h);
         if (req.method === 'POST' && p === '/api/mail/done') return json(await mailDone(env, await req.json()), 200, h);
         if (req.method === 'POST' && p === '/api/mail/replies') return json(await mailReplies(env, await req.json()), 200, h);
+        return json({ error: 'not found' }, 404, h);
+      }
+      if (p.indexOf('/api/partner/') === 0) {
+        var pt = partnerOf(env, req.headers.get('X-Partner-Key'));
+        if (!pt) return json({ error: 'この一覧のリンクが正しくありません。共有されたリンクを開き直してください' }, 401, h);
+        if (req.method === 'GET' && p === '/api/partner/data') return json(await partnerData(env, pt), 200, h);
+        if (req.method === 'POST' && p === '/api/partner/update') { var pb; try { pb = await req.json(); } catch (e) { throw new Bad('送られた内容が読めません'); } return json(await partnerUpdate(env, pt, pb || {}), 200, h); }
         return json({ error: 'not found' }, 404, h);
       }
       var isAdmin = p.indexOf('/api/admin/') === 0;

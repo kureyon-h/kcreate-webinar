@@ -3,7 +3,7 @@ import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import worker, { normEmail, sessionLabel, NONE, runReminders } from '../worker/src/index.js';
 import { makeDB } from './d1shim.mjs';
 const dir = path.dirname(fileURLToPath(import.meta.url));
-const env = { MAIL_KEY: 'm'.repeat(30), DB: makeDB(':memory:', path.join(dir, '../worker/schema.sql')), ADMIN_KEY: 'k'.repeat(40), ALLOWED_ORIGINS: 'http://localhost:8797' };
+const env = { PARTNER_KEY_KANSAIPADO: 'p'.repeat(40), PARTNER_KEY_CHUCO: 'q'.repeat(40), MAIL_KEY: 'm'.repeat(30), DB: makeDB(':memory:', path.join(dir, '../worker/schema.sql')), ADMIN_KEY: 'k'.repeat(40), ALLOWED_ORIGINS: 'http://localhost:8797' };
 let ok = 0, ng = 0; function check(c, m) { if (c) { ok++; console.log('OK', m); } else { ng++; console.log('NG', m); } }
 async function call(method, p, body, headers) {
   const r = await worker.fetch(new Request('http://x' + p, { method, headers: Object.assign({ 'Content-Type': 'application/json', Origin: 'http://localhost:8797' }, headers || {}), body: body ? JSON.stringify(body) : undefined }), env);
@@ -138,4 +138,23 @@ await runReminders(env, T("2027-02-01", "12:00")); check((await drain()).length 
   r2 = await call("POST", "/api/admin/reply/done", { id: "g1", done: false }, A); check(r2.body.new_count === 2, "未確認に戻せる");
   check((await call("POST", "/api/admin/reply/done", { id: "nope" }, A)).status === 400, "ない返信はエラー");
   await call("POST", "/api/mail/replies", { replies: [], error: "Gmail の許可がありません" }, M2); check((await call("GET", "/api/admin/replies", null, A)).body.error === "Gmail の許可がありません", "スクリプト側のエラーを管理画面に出せる"); }
+// ---- 紹介元の会社用の申込一覧（2026-12-12） ----
+{ const KP = { 'X-Partner-Key': 'p'.repeat(40) }, CH = { 'X-Partner-Key': 'q'.repeat(40) };
+  check((await call('GET', '/api/partner/data')).status === 401 && (await call('GET', '/api/partner/data', null, A)).status === 401, '会社の鍵なし・管理画面の鍵では一覧を読めない');
+  check((await call('GET', '/api/admin/data', null, KP)).status === 401, '会社の鍵では管理データを読めない');
+  await call('POST', '/api/apply', { referrer: '関西ぱど', session_id: sid, email: 'kp1@kp.jp', company: 'ぱど商事', name: '大阪一郎', phone: '06-0000-0000', wish: 'AIで日報' });
+  await call('POST', '/api/apply', { referrer: 'ケイ・クリエイト', session_id: sid, email: 'kc1@kc.jp', company: 'K社', name: '一宮花子' });
+  let pd = await call('GET', '/api/partner/data', null, KP), kp = pd.body.applications.find((a) => a.email === 'kp1@kp.jp');
+  check(pd.body.company === '関西ぱど' && pd.body.applications.length >= 1 && pd.body.applications.every((a) => a.id && a.company !== 'K社') && kp && kp.phone === '06-0000-0000' && kp.wish === 'AIで日報', '関西ぱどは関西ぱど紹介の申込だけ（連絡先・知りたいことも）');
+  check(kp && kp.referrer === undefined && pd.body.surveys === undefined && pd.body.mails === undefined, 'アンケート・自動返信・紹介元の中身は返さない');
+  const ch = await call('GET', '/api/partner/data', null, CH); check(ch.body.company === '中広' && ch.body.applications.every((a) => a.email !== 'kp1@kp.jp') && ch.body.applications.some((a) => a.email === 'taro@example.com'), '中広は中広紹介の申込だけ');
+  r = await call('POST', '/api/partner/update', { id: kp.id, field: 'sales', value: '  田中 ' }, KP); check(r.status === 200 && r.body.value === '田中', '営業担当を書ける');
+  r = await call('POST', '/api/partner/update', { id: kp.id, field: 'memo', value: '12/15 電話済み' }, KP); check(r.status === 200, 'メモを書ける');
+  const ad = await call('GET', '/api/admin/data', null, A), adr = ad.body.applications.find((a) => a.id === kp.id);
+  check(adr.sales === '田中' && adr.memo === '12/15 電話済み', '書いた営業担当・メモがメインの管理画面にも出る');
+  check((await call('POST', '/api/partner/update', { id: kp.id, field: 'company', value: 'x' }, KP)).status === 400, '会社名など他の項目は直せない');
+  check((await call('POST', '/api/partner/update', { id: kp.id, field: 'sales', value: 'x' }, CH)).status === 400, 'ほかの会社の紹介分は直せない');
+  check((await call('POST', '/api/partner/delete', { id: kp.id }, KP)).status === 404 && (await call('POST', '/api/admin/delete', { table: 'applications', id: kp.id }, KP)).status === 401, '削除はできない');
+  await call('POST', '/api/admin/update', { table: 'applications', id: kp.id, field: 'referrer', value: '中広' }, A);
+  check(!(await call('GET', '/api/partner/data', null, KP)).body.applications.some((a) => a.id === kp.id) && (await call('GET', '/api/partner/data', null, CH)).body.applications.some((a) => a.id === kp.id), '管理画面で紹介元を直すと、その会社の一覧に移る'); }
 console.log(ok + " OK / " + ng + " NG"); process.exit(ng ? 1 : 0);

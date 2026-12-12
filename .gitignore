@@ -6,3 +6,7 @@ ADMIN-KEY.txt
 .wrangler/
 gas-mail/Secret.gs
 gas-mail/.clasp.json
+worker/src/*.bak
+PARTNER-KEYS.txt
+*.bak
+test/*.bak

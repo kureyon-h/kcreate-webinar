@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIウェビナー 申込一覧</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+/* 紹介元の会社用の申込一覧（2026-12-12）: 見るだけ。営業担当とメモだけ書ける。書いた内容はメインの管理画面にもそのまま出る */
+body{font-size:15px}
+.top{position:sticky;top:0;z-index:20;background:var(--c-primary-dark);color:#fff;box-shadow:var(--shadow)}
+.top .in{padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.top h1{font-size:18px;margin:0;flex:1;min-width:220px}
+.top h1 small{font-size:13px;font-weight:700;color:#c7d2fe;margin-left:8px}
+.top .btn{min-height:40px;padding:6px 14px;font-size:15px}
+.me{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
+.me input{min-height:40px;padding:4px 10px;width:130px;font-size:15px}
+.wrap{padding:16px 20px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.stats{display:flex;flex-wrap:wrap;gap:0;background:#fff;border:1px solid var(--c-border);border-radius:12px;overflow:hidden;box-shadow:var(--shadow);flex:1;min-width:280px}
+.stat{flex:1;min-width:130px;display:flex;align-items:center;gap:10px;padding:10px 16px;border:0;border-right:1px solid #edf0f5;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.stat:last-child{border-right:0}
+.stat:hover{background:#f4f7fd}
+.stat.on{background:#eaf1ff;box-shadow:inset 0 -3px 0 var(--c-primary)}
+.stat b{font-size:22px;line-height:1;font-variant-numeric:tabular-nums}
+.stat span{color:var(--c-muted);font-size:13px;font-weight:700;white-space:nowrap}
+.q2{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--c-border);border-radius:12px;padding:0 12px;box-shadow:var(--shadow);color:var(--c-muted);width:300px}
+.q2:focus-within{border-color:var(--c-primary)}
+.q2 input{border:0;min-height:44px;padding:4px;font-size:14px;width:100%;background:transparent}
+.q2 input:focus{outline:0}
+.count{color:#fff;background:var(--c-primary-dark);border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;white-space:nowrap}
+.note{font-size:13px;color:var(--c-muted);margin:0 0 10px}
+.tbl-wrap{background:#fff;border:1px solid var(--c-border);border-radius:var(--radius);overflow:auto;max-height:calc(100vh - 230px)}
+table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;min-width:1700px}
+th,td{padding:8px 10px;border-bottom:1px solid #edf0f5;text-align:left;vertical-align:top;font-size:14px;word-break:break-word}
+th{position:sticky;top:0;background:#eef2f8;z-index:2;font-size:13px;color:#33415c}
+th.ed-h{background:#fff7e0}
+tbody tr:hover td{background:#f6f9ff}
+td.nw{white-space:nowrap}
+td.sub{font-size:13px;color:#475569}
+.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700;white-space:nowrap;background:#e8f1ff;color:var(--c-primary-dark)}
+.pill.none{background:var(--c-warn-bg);color:var(--c-warn)}
+td .ed{width:100%;font:inherit;font-size:14px;color:var(--c-text);background:#fffdf5;border:1px solid #f1e3b5;border-radius:6px;padding:4px 6px;min-height:34px}
+td .ed:hover{border-color:#e0c46c}
+td .ed:focus{border-color:var(--c-primary);background:#fff;outline:2px solid rgba(29,78,216,.15)}
+td textarea.ed{min-height:46px;height:46px;resize:vertical;line-height:1.45;display:block}
+td textarea.ed:focus{height:120px}
+td .ed.saved{background:#ecfdf3;border-color:#86efac;transition:background-color .6s}
+.wish{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.wish.open{display:block;-webkit-line-clamp:unset}
+td .sw{display:flex;gap:6px;align-items:center}
+.take{flex:none;min-height:34px;padding:4px 8px;font-size:12px;white-space:nowrap}
+.empty{padding:40px;text-align:center;color:var(--c-muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14213d;color:#fff;border-radius:999px;padding:10px 20px;font-weight:700;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1} .toast.err{background:var(--c-danger)}
+#gate{max-width:560px;margin:80px auto;text-align:center}
+@media(max-width:700px){.q2{width:100%}.wrap{padding:12px}}
+</style>
+</head>
+<body>
+<div id="gate" hidden class="card"><h1 style="font-size:20px">一覧のリンクが正しくありません</h1><p id="gateMsg">共有されたリンク（最後に #k=… が付いたもの）を開いてください。</p></div>
+<div id="app" hidden>
+<header class="top"><div class="in">
+  <h1>AIウェビナー 申込一覧<small id="who"></small></h1>
+  <label class="me">あなたの名前<input id="myName" placeholder="例）山田" aria-label="あなたの名前（営業担当に入る名前）"></label>
+  <button class="btn btn-ghost" id="reload" type="button">再読み込み</button>
+</div></header>
+<main class="wrap">
+  <div class="bar"><div class="stats" id="stats"></div>
+    <label class="q2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="fQ" placeholder="検索（会社名・氏名・メールなど）" aria-label="検索"></label>
+    <span class="count" id="count"></span></div>
+  <p class="note">この一覧は見るだけです。<b>営業担当</b>と<b>メモ</b>（黄色の欄）だけ書き込めます。書いた内容はすぐ保存され、主催側の管理画面にも同じように出ます。</p>
+  <div class="tbl-wrap"><table id="tbl">
+    <colgroup><col style="width:128px"><col style="width:100px"><col style="width:170px"><col style="width:120px"><col style="width:100px"><col style="width:120px"><col style="width:96px"><col style="width:124px"><col style="width:200px"><col style="width:240px"><col style="width:180px"><col style="width:240px"></colgroup>
+    <thead><tr><th>開催回</th><th>申込日</th><th>会社名</th><th>参加者名</th><th>お役職</th><th>業種</th><th>従業員</th><th>電話</th><th>メールアドレス</th><th>知りたいこと・お困りごと</th><th class="ed-h">営業担当</th><th class="ed-h">メモ</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table><div class="empty" id="empty" hidden>申込はまだありません</div></div>
+</main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js" defer></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '' : 'https://kcreate-webinar.k-create.workers.dev';
+  var SITE = location.pathname.split('/').filter(Boolean)[0] || 'local'; // 鍵・名前はサイトごとに覚える
+  var KEY_LS = 'wbn-partner-key-' + SITE, NAME_LS = 'wbn-partner-name-' + SITE;
+  var key = (location.hash.match(/k=([A-Za-z0-9_-]{20,})/) || [])[1] || localStorage.getItem(KEY_LS) || '';
+  var D = null, sel = '';
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function toast(m, err) { var t = $('toast'); t.textContent = m; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(t._t); t._t = setTimeout(function () { t.className = 'toast'; }, err ? 4500 : 1800); }
+  function api(path, body) {
+    var h = { 'Content-Type': 'application/json', 'X-Partner-Key': key };
+    return fetch(API + path, body ? { method: 'POST', headers: h, body: JSON.stringify(body) } : { headers: h, cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || ('通信に失敗しました（' + r.status + '）')); e.status = r.status; throw e; } return j; }); },
+        function () { throw new Error('通信できませんでした。ネットワークを確かめてもう一度お試しください'); });
+  }
+  $('myName').value = localStorage.getItem(NAME_LS) || '';
+  $('myName').addEventListener('change', function () { localStorage.setItem(NAME_LS, this.value.trim()); toast('名前を覚えました（このパソコン・スマホだけ）'); });
+  function jday(iso) { return iso ? new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '/') : ''; }
+  function sessOf(a) { return D.sessions.filter(function (s) { return s.id === a.session_id; })[0]; }
+  function sessDay(a) {
+    if (a.session_id === 'none') return '日程合わず';
+    var s = sessOf(a), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s && s.date || '');
+    if (!m) return (a.session_label || '（日程なし）').replace(/\s*\d{1,2}:\d{2}.*$/, '');
+    return m[1] + '/' + m[2] + '/' + m[3] + '(' + '日月火水木金土'[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + ')';
+  }
+  function load(quiet) {
+    if (!key) { $('gate').hidden = false; return Promise.resolve(); }
+    return api('/api/partner/data').then(function (d) {
+      localStorage.setItem(KEY_LS, key); $('app').hidden = false; $('gate').hidden = true;
+      D = d; $('who').textContent = d.company + ' ご紹介分'; document.title = 'AIウェビナー 申込一覧（' + d.company + '）';
+      render(); if (!quiet) toast('最新の内容を読み込みました');
+    }, function (e) { if (e.status === 401) { localStorage.removeItem(KEY_LS); $('app').hidden = true; $('gate').hidden = false; $('gateMsg').textContent = e.message; } else toast(e.message, true); });
+  }
+  function rows() {
+    var q = $('fQ').value.normalize('NFKC').trim().toLowerCase();
+    return D.applications.filter(function (a) {
+      if (sel && sessDay(a) !== sel) return false;
+      if (q) { var hay = [a.company, a.name, a.email, a.phone, a.title, a.industry, a.wish, a.sales, a.memo].join(' ').normalize('NFKC').toLowerCase(); if (hay.indexOf(q) < 0) return false; }
+      return true;
+    }).slice().reverse(); // 新しい申込を上に
+  }
+  function renderStats() {
+    var by = {}, order = [];
+    D.applications.forEach(function (a) { var k = sessDay(a); if (!by[k]) { by[k] = 0; order.push(k); } by[k]++; });
+    order.sort(function (x, y) { return x === '日程合わず' ? 1 : y === '日程合わず' ? -1 : x < y ? -1 : 1; });
+    $('stats').innerHTML = '<button type="button" class="stat' + (sel ? '' : ' on') + '" data-s=""><b>' + D.applications.length + '</b><span>申込 合計</span></button>' +
+      order.map(function (k) { return '<button type="button" class="stat' + (sel === k ? ' on' : '') + '" data-s="' + esc(k) + '"><b>' + by[k] + '</b><span>' + esc(k) + '</span></button>'; }).join('');
+    [].forEach.call($('stats').querySelectorAll('.stat'), function (b) { b.onclick = function () { sel = b.dataset.s; render(); }; });
+  }
+  function render() {
+    renderStats();
+    var list = rows();
+    $('count').textContent = list.length + ' 件';
+    $('empty').hidden = list.length > 0; $('empty').textContent = D.applications.length ? '条件に合う申込はありません' : '申込はまだありません';
+    $('tb').innerHTML = list.map(function (a) {
+      return '<tr data-id="' + esc(a.id) + '"><td class="nw"><span class="pill' + (a.session_id === 'none' ? ' none' : '') + '">' + esc(sessDay(a)) + '</span></td><td class="nw">' + esc(jday(a.created_at)) + '</td>' +
+        '<td><b>' + esc(a.company) + '</b></td><td>' + esc(a.name) + '</td><td class="sub">' + esc(a.title) + '</td><td class="sub">' + esc(a.industry) + '</td><td class="sub">' + esc(a.employees) + '</td>' +
+        '<td class="sub nw">' + esc(a.phone) + '</td><td class="sub">' + esc(a.email) + '</td><td class="sub"><div class="wish" title="押すと全部表示">' + esc(a.wish) + '</div></td>' +
+        '<td><div class="sw"><input class="ed" data-f="sales" value="' + esc(a.sales) + '" aria-label="営業担当" placeholder="（未定）">' + (a.sales ? '' : '<button type="button" class="btn btn-ghost take">担当する</button>') + '</div></td>' +
+        '<td><textarea class="ed" data-f="memo" aria-label="メモ">' + esc(a.memo) + '</textarea></td></tr>';
+    }).join('');
+    [].forEach.call($('tb').querySelectorAll('.take'), function (b) { b.onclick = function () { // 「担当する」= 自分の名前を入れて保存
+      var me = $('myName').value.trim(); if (!me) { toast('先に右上の「あなたの名前」を入れてください', true); $('myName').focus(); return; }
+      var el = b.parentNode.querySelector('.ed'); el.value = me; b.remove(); save(el); }; });
+    [].forEach.call($('tb').querySelectorAll('.wish'), function (w) { w.onclick = function () { w.classList.toggle('open'); }; });
+    [].forEach.call($('tb').querySelectorAll('.ed'), function (el) {
+      el.addEventListener('change', function () { save(el); });
+    });
+  }
+  function save(el) {
+    var id = el.closest('tr').dataset.id, f = el.dataset.f, v = el.value;
+    api('/api/partner/update', { id: id, field: f, value: v }).then(function (r) {
+      D.applications.forEach(function (a) { if (a.id === id) a[f] = r.value; });
+      el.classList.add('saved'); setTimeout(function () { el.classList.remove('saved'); }, 1200); toast('保存しました');
+    }).catch(function (e) { toast(e.message, true); });
+  }
+  $('fQ').addEventListener('input', render);
+  $('reload').onclick = function () { load(); };
+  // ほかの人の書き込みも見えるように、画面に戻ったら読み直す（入力中は読み直さない）
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && D && !(document.activeElement && document.activeElement.classList.contains('ed'))) load(true); });
+  load(true);
+})();
+</script>
+</body>
+</html>

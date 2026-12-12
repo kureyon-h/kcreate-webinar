@@ -148,6 +148,30 @@ await p.click("#reload"); await p.waitForTimeout(700);
   await p.click('#dBody [data-rdone="1"]'); await p.waitForTimeout(600);
   check((await p.textContent('#dBody .rp .tag')) === '確認済み' && (await p.textContent('#dBody .rp')).includes('確認済み') && !(await p.getAttribute('#replyBtn', 'class')).includes('new') && !(await p.title()).startsWith('('), '「確認済みにする」でお知らせが消える');
   await p.click('#dBody [data-rapp]'); await p.waitForTimeout(400); check((await p.textContent('#dTitle')).includes('株式会社テスト工業') && await p.isVisible('#dBody .box.a'), '申込の詳細へ移れる'); await p.click('#dClose'); }
+// ---- 紹介元の会社用の申込一覧（2026-12-12） ----
+{ const KPK = 'kpkey_' + 'p'.repeat(34), CHK = 'chkey_' + 'q'.repeat(34);
+  // 関西ぱど紹介の申込を1件（フォームから）
+  await fetch(B + 'api/apply', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:8797' }, body: JSON.stringify({ referrer: '関西ぱど', session_id: 'none', email: 'ui-kp@kp.jp', company: 'ぱどUI商事', name: '難波 一郎', phone: '06-1111-2222', title: '部長', industry: '小売', employees: '10〜29名', wish: 'チラシの文章をAIで作りたい' }) });
+  const k = await ctx.newPage(); k.on('pageerror', (e) => errs.push(e.message));
+  await k.goto(B + 'kansaipado-webinar/#k=' + KPK); await k.waitForSelector('#app:not([hidden])');
+  const t = await k.textContent('#tb');
+  check((await k.textContent('#who')).includes('関西ぱど') && t.includes('ぱどUI商事') && t.includes('06-1111-2222') && !t.includes('株式会社テスト工業'), '関西ぱどの一覧: 関西ぱど紹介分だけ（中広の申込は出ない）');
+  check(!(await k.$('.tabs')) && !(await k.$('#csv')) && !(await k.$('[data-del]')) && (await k.$$('#tb tr:first-child input, #tb tr:first-child textarea, #tb tr:first-child select')).length === 2, '一覧だけ・書けるのは営業担当とメモの2つだけ（削除・CSV・ほかのタブなし）');
+  const row = (await rowOf(k, 'ぱどUI商事'));
+  await k.fill('#myName', '梅田'); await k.press('#myName', 'Tab');
+  await k.click(row + ' .take'); await k.waitForTimeout(600); check(await k.inputValue(row + ' [data-f=sales]') === '梅田' && !(await k.$(row + ' .take')), '「担当する」で自分の名前が入り保存される');
+  const others = await k.$$eval('#tb [data-f=sales]', (els) => els.filter((e) => e.value === '梅田').length); check(others === 1, 'ほかの行の営業担当は勝手に埋まらない');
+  await k.fill(row + ' [data-f=memo]', '12/16 訪問予定'); await k.press(row + ' [data-f=memo]', 'Tab'); await k.waitForTimeout(700);
+  await k.screenshot({ path: path.join(shots, 'partner-kansaipado.png') });
+  const ap = await ctx.newPage(); await ap.goto(B + 'admin.html#k=' + KEY); await ap.waitForSelector('#app:not([hidden])'); await ap.waitForTimeout(500);
+  const ar = (await rowsOf(ap)).find((x) => x.includes('ぱどUI商事')) || '';
+  check(ar.includes('梅田') && ar.includes('12/16 訪問予定'), '関西ぱどで書いた営業担当・メモがメインの管理画面に出る'); await ap.close();
+  await k.goto(B + 'chuco-webinar/#k=' + CHK); await k.waitForSelector('#app:not([hidden])');
+  const t2 = await k.textContent('#tb'); check((await k.textContent('#who')).includes('中広') && t2.includes('株式会社テスト工業') && !t2.includes('ぱどUI商事'), '中広の一覧: 中広紹介分だけ');
+  const k2 = await (await br.newContext()).newPage(); await k2.goto(B + 'chuco-webinar/#k=' + KEY); await k2.waitForSelector('#gate:not([hidden])'); await k2.close(); check(true, '管理画面の鍵では会社用の一覧は開かない');
+  const sm = await (await br.newContext({ viewport: { width: 390, height: 844 } })).newPage(); sm.on('pageerror', (e) => errs.push(e.message));
+  await sm.goto(B + 'kansaipado-webinar/#k=' + KPK); await sm.waitForSelector('#app:not([hidden])'); await sm.screenshot({ path: path.join(shots, 'partner-mobile.png') });
+  check(await sm.evaluate(() => document.documentElement.scrollWidth <= 392), 'スマホで画面全体が横にはみ出さない（表は枠の中で横スクロール）'); }
 // 鍵なし
 const g = await (await br.newContext()).newPage(); await g.goto(B + 'admin.html'); await g.waitForSelector('#gate:not([hidden])'); check(true, '鍵のないリンクでは中身が出ない');
 check(!errs.length, 'エラーなし ' + errs.join(' | '));
